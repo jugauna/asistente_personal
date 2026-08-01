@@ -359,6 +359,8 @@
     document.querySelectorAll('a[href="/tareas/' + id + '"]').forEach((a) => {
       const badge = a.querySelector("span.bg-chip, .bg-chip");
       if (badge) badge.textContent = "Realizada";
+      a.classList.remove("bg-statuspending", "bg-statuscurso", "bg-card");
+      a.classList.add("bg-statusdone", "opacity-90");
     });
     const title = document.querySelector("h1.font-display");
     if (title && (location.pathname === "/tareas/" + id || document.getElementById("offline-detalle"))) {
@@ -576,6 +578,14 @@
       const article = document.querySelector('a[href="/tareas/' + tareaId + '"] article');
       const root = document.getElementById("tarea-detalle");
       if (root) root.dataset.status = status;
+      document.querySelectorAll('a[href="/tareas/' + tareaId + '"]').forEach((a) => {
+        a.classList.remove("bg-statuspending", "bg-statuscurso", "bg-statusdone", "bg-card");
+        if (status === "DONE") a.classList.add("bg-statusdone", "opacity-90");
+        else if (status === "IN_PROGRESS") a.classList.add("bg-statuscurso");
+        else a.classList.add("bg-statuspending");
+        const badge = a.querySelector(".bg-chip");
+        if (badge) badge.textContent = statusLabel(status);
+      });
       document.querySelectorAll('a[href="/tareas/' + tareaId + '"] .bg-chip').forEach((el) => {
         el.textContent = statusLabel(status);
       });

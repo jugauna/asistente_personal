@@ -31,6 +31,9 @@
             ctadark: "#C42118",
             warn: "#c45c26",
             chip: "#2c2c30",
+            statuspending: "#EDE8F8",
+            statuscurso: "#E0F2FE",
+            statusdone: "#E8E8EA",
           },
           fontFamily: {
             display: ['"Plus Jakarta Sans"', "system-ui", "sans-serif"],
@@ -95,6 +98,31 @@
       background: rgba(50, 17, 117, 0.12);
       color: #321175;
     }
+    .chip-filter {
+      border: 0;
+      box-shadow: none;
+    }
+    .chip-filter-on {
+      background: #ffffff !important;
+      color: #321175 !important;
+    }
+    .chip-filter-off {
+      background: rgba(255, 255, 255, 0.14) !important;
+      color: #ffffff !important;
+    }
+    #btn-nueva {
+      bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+    }
+    #btn-nueva .fab-plus {
+      display: block;
+      line-height: 1;
+      font-size: 1.75rem;
+      font-weight: 500;
+      transform: translateY(-1px);
+    }
+    @media (min-width: 768px) {
+      #btn-nueva { bottom: 6rem; }
+    }
   </style>
   {% block head_extra %}{% endblock %}
 </head>
@@ -145,10 +173,9 @@
       status.value = statusValue;
       document.querySelectorAll("[data-chip-status]").forEach((el) => {
         const on = el.getAttribute("data-chip-status") === statusValue;
-        el.classList.toggle("ring-2", on);
-        el.classList.toggle("ring-white", on);
-        el.classList.toggle("bg-white/25", on);
-        el.classList.toggle("bg-white/10", !on);
+        el.classList.toggle("chip-filter-on", on);
+        el.classList.toggle("chip-filter-off", !on);
+        el.classList.remove("ring-2", "ring-white", "bg-white/25", "bg-white/10", "text-white", "bg-white", "text-brand");
       });
       status.dispatchEvent(new Event("change", { bubbles: true }));
     }

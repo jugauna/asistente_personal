@@ -17,6 +17,7 @@ def test_index_renders_tareas(auth_client: TestClient) -> None:
     assert "bottom-nav" in response.text
     assert "¿Qué estás buscando?" in response.text
     assert "tarea-card" in response.text
+    assert "statuspending" in response.text or "bg-statuspending" in response.text or "Pendiente" in response.text
     assert "Abrir detalle" not in response.text
     assert "Visible en UI" in response.text
     assert "Comentario en lista" in response.text
