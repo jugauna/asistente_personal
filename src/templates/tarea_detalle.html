@@ -72,13 +72,22 @@
     </section>
     {% endif %}
 
-    {% if tarea.status != 'DONE' %}
-    <form method="post" action="/tareas/{{ tarea.id }}/done" class="mb-6">
-      <button type="submit" class="w-full rounded-full bg-cta py-3.5 text-sm font-bold text-white shadow-lg shadow-cta/25">
-        Marcar realizada
-      </button>
-    </form>
-    {% endif %}
+    <section class="mb-6 rounded-2xl bg-card p-4 shadow-card" data-testid="status-changer">
+      <h2 class="mb-3 text-xs font-bold uppercase tracking-wide text-muted">Estado</h2>
+      <div class="grid grid-cols-3 gap-2">
+        {% for s in statuses %}
+        <form method="post" action="/tareas/{{ tarea.id }}/status">
+          <input type="hidden" name="status" value="{{ s }}" />
+          <button
+            type="submit"
+            class="w-full rounded-full px-2 py-2.5 text-[11px] font-bold {% if tarea.status == s %}bg-cta text-white shadow-md shadow-cta/25{% else %}bg-paper text-ink{% endif %}"
+            {% if tarea.status == s %}aria-current="true"{% endif %}
+          >{{ s|estado }}</button>
+        </form>
+        {% endfor %}
+      </div>
+      <p class="mt-2 text-[11px] text-muted">Prioridad fija al crear: <span class="font-semibold text-ink">{{ tarea.priority|prioridad }}</span></p>
+    </section>
 
     <h2 class="font-display mb-3 text-lg font-extrabold">Comentarios</h2>
     <section class="mb-6 space-y-2" data-testid="comentarios">

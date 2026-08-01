@@ -13,7 +13,7 @@ class TareaCreate(BaseModel):
     title: str = Field(min_length=1, max_length=150)
     description: str | None = None
     status: TareaStatus = TareaStatus.PENDING
-    priority: TareaPriority = TareaPriority.P2_MEDIUM
+    priority: TareaPriority = TareaPriority.P3_LOW
     due_date: datetime | None = None
     tags: list[str] = Field(default_factory=list)
 

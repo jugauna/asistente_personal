@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from src.auth import generate_reset_token, hash_password, hash_token, normalize_email
-from src.models import TareaPriority, TareaStatus
+from src.models import TareaPriority, TareaStatus, coerce_priority, coerce_status
 from src.pagination import clamp_limit, clamp_offset
 
 DEFAULT_DB_URL = "sqlite:///./data/app.db"
@@ -96,6 +96,9 @@ def init_db(database_url: str | None = None) -> Path:
                 """
             )
             conn.execute("DROP TABLE tickets")
+        # Normaliza estados/prioridades legacy al set actual
+        conn.execute("UPDATE tareas SET status = 'PENDING' WHERE status = 'BLOCKED'")
+        conn.execute("UPDATE tareas SET priority = 'P3_LOW' WHERE priority = 'P2_MEDIUM'")
         conn.commit()
     ensure_seed_user(database_url)
     return path
@@ -305,8 +308,8 @@ def _row_tarea(row: sqlite3.Row) -> dict[str, Any]:
         "id": row["id"],
         "title": row["title"],
         "description": row["description"],
-        "status": row["status"],
-        "priority": row["priority"],
+        "status": coerce_status(row["status"]).value,
+        "priority": coerce_priority(row["priority"]).value,
         "due_date": row["due_date"],
         "tags": json.loads(row["tags"] or "[]"),
         "created_at": row["created_at"],
@@ -323,7 +326,7 @@ def create_tarea(
     title: str,
     description: str | None = None,
     status: TareaStatus = TareaStatus.PENDING,
-    priority: TareaPriority = TareaPriority.P2_MEDIUM,
+    priority: TareaPriority = TareaPriority.P3_LOW,
     due_date: datetime | None = None,
     tags: list[str] | None = None,
     database_url: str | None = None,
@@ -405,9 +408,8 @@ def list_tareas(
             ORDER BY
               CASE t.priority
                 WHEN 'P1_HIGH' THEN 1
-                WHEN 'P2_MEDIUM' THEN 2
-                WHEN 'P3_LOW' THEN 3
-                ELSE 4
+                WHEN 'P3_LOW' THEN 2
+                ELSE 3
               END,
               t.created_at DESC
             LIMIT ? OFFSET ?

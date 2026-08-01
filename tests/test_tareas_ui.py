@@ -36,7 +36,11 @@ def test_detalle_con_comentarios(auth_client: TestClient) -> None:
     assert "comentarios" in response.text.lower()
     assert "Editar nombre" in response.text
     assert "Pendiente" in response.text
-    assert "Media" in response.text
+    assert "status-changer" in response.text
+    assert "En curso" in response.text
+    assert "Realizada" in response.text
+    assert "Bloqueada" not in response.text
+    assert "Media" not in response.text
     assert ">PENDING<" not in response.text
     assert "data-status=\"PENDING\"" in response.text
 
@@ -64,8 +68,7 @@ def test_done_hides_edit_title(auth_client: TestClient) -> None:
     detail = auth_client.get(f"/tareas/{tid}")
     assert detail.status_code == 200
     assert "Editar nombre" not in detail.text
-    assert "Marcar realizada" not in detail.text
-    assert "Marcar hecha" not in detail.text
+    assert "status-changer" in detail.text
 
 
 def test_cannot_rename_done_tarea(auth_client: TestClient) -> None:
@@ -76,3 +79,26 @@ def test_cannot_rename_done_tarea(auth_client: TestClient) -> None:
     assert api.status_code == 422
     ui = auth_client.post(f"/tareas/{tid}/titulo", data={"title": "Nuevo"})
     assert ui.status_code == 422
+
+
+def test_ui_change_status(auth_client: TestClient) -> None:
+    created = auth_client.post(
+        "/api/v1/tareas", json={"title": "Cambiar estado", "priority": "P1_HIGH"}
+    ).json()
+    tid = created["id"]
+    response = auth_client.post(
+        f"/tareas/{tid}/status",
+        data={"status": "IN_PROGRESS"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    detail = auth_client.get(f"/tareas/{tid}")
+    assert "En curso" in detail.text
+
+
+def test_reject_legacy_priority(auth_client: TestClient) -> None:
+    response = auth_client.post(
+        "/api/v1/tareas",
+        json={"title": "Sin media", "priority": "P2_MEDIUM"},
+    )
+    assert response.status_code == 422

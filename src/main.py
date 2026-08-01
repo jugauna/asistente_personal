@@ -428,7 +428,7 @@ def ui_create_tarea(
     request: Request,
     title: Annotated[str, Form()],
     description: Annotated[str, Form()] = "",
-    priority: Annotated[str, Form()] = TareaPriority.P2_MEDIUM.value,
+    priority: Annotated[str, Form()] = TareaPriority.P3_LOW.value,
     due_date: Annotated[str, Form()] = "",
     tags: Annotated[str, Form()] = "",
     limit: Annotated[int, Form()] = 10,
@@ -447,7 +447,7 @@ def ui_create_tarea(
     try:
         prio = TareaPriority(priority)
     except ValueError:
-        prio = TareaPriority.P2_MEDIUM
+        prio = TareaPriority.P3_LOW
     created = db.create_tarea(
         title=cleaned,
         description=description.strip() or None,
@@ -488,6 +488,25 @@ def ui_rename_tarea(
     return RedirectResponse(url=f"/tareas/{tarea_id}", status_code=303)
 
 
+@app.post("/tareas/{tarea_id}/status", response_class=HTMLResponse)
+def ui_update_status(
+    request: Request,
+    tarea_id: int,
+    status: Annotated[str, Form()],
+) -> Response:
+    user = require_user(request)
+    try:
+        new_status = TareaStatus(status)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Estado inválido") from exc
+    updated = db.update_tarea_status(tarea_id, new_status)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Tarea no encontrada")
+    if new_status == TareaStatus.DONE:
+        notifications.notify_tarea_finalizada(updated, to=user["email"])
+    return RedirectResponse(url=f"/tareas/{tarea_id}", status_code=303)
+
+
 @app.post("/tareas/{tarea_id}/done", response_class=HTMLResponse)
 def ui_mark_done(
     request: Request,
@@ -498,13 +517,13 @@ def ui_mark_done(
     priority: str = "",
     q: str = "",
 ) -> Response:
+    """Compat: marca DONE (detalle usa /status)."""
     user = require_user(request)
     updated = db.update_tarea_status(tarea_id, TareaStatus.DONE)
     if updated is None:
         raise HTTPException(status_code=404, detail="Tarea no encontrada")
     notifications.notify_tarea_finalizada(updated, to=user["email"])
     if request.headers.get("hx-request"):
-        # Si viene del detalle, redirigir
         referer = request.headers.get("referer", "")
         if f"/tareas/{tarea_id}" in referer:
             return RedirectResponse(url=f"/tareas/{tarea_id}", status_code=303)
@@ -516,7 +535,7 @@ def ui_mark_done(
             "partials/tarea_panel.html",
             {"request": request, **ctx},
         )
-    return RedirectResponse(url="/", status_code=303)
+    return RedirectResponse(url=f"/tareas/{tarea_id}", status_code=303)
 
 
 @app.get("/tareas/{tarea_id}", response_class=HTMLResponse)
@@ -535,6 +554,7 @@ def tarea_detalle(request: Request, tarea_id: int) -> Response:
             "comentarios": comentarios,
             "error": None,
             "edit_title": False,
+            "statuses": list(TareaStatus),
         },
     )
 
@@ -562,6 +582,7 @@ def ui_add_comentario(
                 "comentarios": comentarios,
                 "error": "El comentario no puede estar vacío",
                 "edit_title": False,
+                "statuses": list(TareaStatus),
             },
             status_code=422,
         )

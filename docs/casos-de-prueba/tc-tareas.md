@@ -28,6 +28,14 @@
 - `tests/test_tareas_ui.py::test_detalle_con_comentarios`
 
 ## TC-T09 DONE sin editar nombre
-- Tarea DONE · detalle sin “Editar nombre” · PATCH/POST título → 422
+- Tarea DONE · detalle sin “Editar nombre”
 - `tests/test_tareas_ui.py::test_done_hides_edit_title`
 - `tests/test_tareas_ui.py::test_cannot_rename_done_tarea`
+
+## TC-T10 Cambiar estado en detalle
+- POST `/tareas/{id}/status` · muestra En curso
+- `tests/test_tareas_ui.py::test_ui_change_status`
+
+## TC-T11 Prioridad solo Alta/Baja
+- POST API con P2_MEDIUM → 422
+- `tests/test_tareas_ui.py::test_reject_legacy_priority`

@@ -4,7 +4,7 @@ Reemplaza el dominio “tickets” del MVP anterior. Recordatorio = tarea con `d
 
 ## Objetivo
 
-Gestionar tareas personales: listado paginado, alta, detalle con comentarios, marcar DONE.
+Gestionar tareas personales: listado paginado, alta, detalle con comentarios, cambiar estado.
 
 ## Entidad Tarea
 
@@ -15,12 +15,13 @@ Etiquetas UI (valores internos en inglés):
 | Valor | Español |
 |-------|---------|
 | PENDING | Pendiente |
-| IN_PROGRESS | En progreso |
-| BLOCKED | Bloqueada |
+| IN_PROGRESS | En curso |
 | DONE | Realizada |
 | P1_HIGH | Alta |
-| P2_MEDIUM | Media |
 | P3_LOW | Baja |
+
+- Prioridad solo **Alta/Baja**, se elige al **crear**; no se edita después.
+- Estado se cambia en el **detalle** (Pendiente / En curso / Realizada).
 
 ## Comentario
 
@@ -34,27 +35,22 @@ Etiquetas UI (valores internos en inglés):
 
 ## UI
 
-- Lista `/` — título (link al detalle) + último comentario; PaginationBar
-- **Editar nombre** en el detalle: botón “Editar nombre” solo si status ≠ DONE; `POST /tareas/{id}/titulo` / `PATCH /api/v1/tareas/{id}` rechazan tareas hechas
-- Detalle `/tareas/{id}` — datos + hilo de comentarios + form agregar
-- Acción “Marcar realizada” en el detalle (lista: card clickeable)
+- Lista `/` — card clickeable al detalle + badge de estado; PaginationBar
+- **Editar nombre** en el detalle solo si status ≠ DONE
+- Detalle `/tareas/{id}` — selector de estado + hilo de comentarios
+- Prioridad visible (solo lectura) en detalle
 
 ## API
 
 - `GET/POST /api/v1/tareas`
-- `PATCH /api/v1/tareas/{id}` — renombrar (`title`)
-- `PATCH /api/v1/tareas/{id}/status`
+- `PATCH /api/v1/tareas/{id}` — renombrar (`title`); rechaza si DONE
+- `PATCH /api/v1/tareas/{id}/status` — Pendiente / En curso / Realizada
 - `GET/POST /api/v1/tareas/{id}/comentarios`
-- Listado incluye `last_comment` (texto del comentario más reciente o `null`)
+- Listado incluye `last_comment`
 
 Paginación Remasa en listados de tareas (`docs/specs/list-pagination.md`).
 
-## Notificaciones (ver `notificaciones-v1.md`)
-
-Al crear, al comentar, al finalizar → mail al usuario dueño/admin.
-
 ## Trazabilidad
 
-- CU: crear/listar/detalle-comentarios/marcar-done
-- TC: `tc-tareas.md`
-- Deprecada: `docs/specs/tickets-v1.md` (redirigir a esta)
+- CU: `docs/casos-de-uso/`
+- TC: `docs/casos-de-prueba/tc-tareas.md`

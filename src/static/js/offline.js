@@ -162,16 +162,17 @@
       const title = body.title || entry.label || "Sin título";
       return "Nueva · " + truncate(title, 60);
     }
-    if (kind === "done") {
+    if (kind === "done" || kind === "status") {
       const id = String(entry.url || "").match(/\/tareas\/(\d+)/);
       const tid = id ? id[1] : null;
+      const st = body.status || (kind === "done" ? "DONE" : "");
       const title =
         entry.label && !String(entry.label).startsWith("DONE")
           ? entry.label
           : tid
             ? "tarea #" + tid
             : "tarea";
-      return "Realizada · " + truncate(title, 60);
+      return statusLabel(st) + " · " + truncate(title, 50);
     }
     if (kind === "comment") {
       const id = String(entry.url || "").match(/\/tareas\/(\d+)/);
@@ -246,7 +247,7 @@
       id: String(id),
       title: root.dataset.title || document.querySelector("h1.font-display")?.textContent?.trim() || "",
       status: root.dataset.status || "PENDING",
-      priority: root.dataset.priority || "P2_MEDIUM",
+      priority: root.dataset.priority || "P3_LOW",
       due: root.dataset.due || "",
       description: desc ? desc.textContent : "",
       comentariosHtml: comentarios ? comentarios.innerHTML : "",
@@ -291,10 +292,9 @@
 
   function priorityLabel(p) {
     const map = {
-      P0_CRITICAL: "Crítica",
       P1_HIGH: "Alta",
-      P2_MEDIUM: "Media",
       P3_LOW: "Baja",
+      P2_MEDIUM: "Baja",
     };
     return map[p] || p;
   }
@@ -302,9 +302,9 @@
   function statusLabel(s) {
     const map = {
       PENDING: "Pendiente",
-      IN_PROGRESS: "En progreso",
-      BLOCKED: "Bloqueada",
+      IN_PROGRESS: "En curso",
       DONE: "Realizada",
+      BLOCKED: "Pendiente",
     };
     return map[s] || s;
   }
@@ -336,7 +336,7 @@
       '<span class="shrink-0 rounded-full bg-chip px-2.5 py-1 text-[10px] font-bold uppercase text-white">Pendiente</span></div>' +
       '<p class="mb-3 text-xs font-semibold text-brand">Pendiente de sincronizar</p>' +
       '<p class="text-xs text-muted">Prioridad · ' +
-      escapeHtml(priorityLabel(body.priority || "P2_MEDIUM")) +
+      escapeHtml(priorityLabel(body.priority || "P3_LOW")) +
       dueText +
       "</p>";
     list.insertBefore(article, list.firstChild);
@@ -408,7 +408,7 @@
     const snap = await getTareaDetail(id);
     let title = snap?.title;
     let status = snap?.status || "PENDING";
-    let priority = snap?.priority || "P2_MEDIUM";
+    let priority = snap?.priority || "P3_LOW";
     let due = snap?.due || "";
     let description = snap?.description || "";
     let comentariosHtml = snap?.comentariosHtml || "";
@@ -424,7 +424,9 @@
 
     const outbox = await listOutbox();
     const pendingDone = outbox.some(
-      (e) => e.kind === "done" && String(e.url || "").includes("/tareas/" + id + "/")
+      (e) =>
+        (e.kind === "done" || (e.kind === "status" && e.body?.status === "DONE")) &&
+        String(e.url || "").includes("/tareas/" + id + "/")
     );
     if (pendingDone) status = "DONE";
 
@@ -464,12 +466,24 @@
     view.hidden = false;
 
     const doneBlock =
-      status === "DONE"
-        ? ""
-        : '<div class="mt-4" data-offline-done>' +
-          '<button type="button" class="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white" data-offline-done-btn="' +
-          id +
-          '">Marcar realizada</button></div>';
+      '<div class="mt-4 grid grid-cols-3 gap-2" data-offline-status>' +
+      ["PENDING", "IN_PROGRESS", "DONE"]
+        .map(function (st) {
+          const active = status === st;
+          return (
+            '<button type="button" class="rounded-full px-2 py-2 text-[11px] font-bold ' +
+            (active ? "bg-cta text-white" : "bg-paper text-ink") +
+            '" data-offline-status-btn="' +
+            id +
+            '" data-status="' +
+            st +
+            '">' +
+            escapeHtml(statusLabel(st)) +
+            "</button>"
+          );
+        })
+        .join("") +
+      "</div>";
 
     view.innerHTML =
       '<div class="px-4 pt-4 pb-10 md:px-8 max-w-3xl mx-auto">' +
@@ -519,7 +533,7 @@
     const body = {
       title,
       description: String(fd.get("description") || "").trim() || null,
-      priority: String(fd.get("priority") || "P2_MEDIUM"),
+      priority: String(fd.get("priority") || "P3_LOW"),
       due_date: dueToIso(fd.get("due_date")),
       tags: parseTags(fd.get("tags")),
     };
@@ -538,8 +552,9 @@
     return true;
   }
 
-  async function enqueueDone(tareaId) {
+  async function enqueueStatus(tareaId, newStatus) {
     if (!tareaId || String(tareaId).startsWith("local")) return false;
+    const status = String(newStatus || "PENDING");
     const titleEl = document.querySelector('a[href="/tareas/' + tareaId + '"] h3');
     const title =
       titleEl?.textContent?.trim() ||
@@ -547,16 +562,40 @@
       document.querySelector("#offline-detalle h1")?.textContent?.trim() ||
       "tarea #" + tareaId;
     await enqueueOutbox({
-      kind: "done",
+      kind: "status",
       method: "PATCH",
       url: "/api/v1/tareas/" + tareaId + "/status",
-      body: { status: "DONE" },
+      body: { status },
       label: title,
     });
-    markDoneOptimistic(tareaId);
+    if (status === "DONE") {
+      markDoneOptimistic(tareaId);
+    } else {
+      const badge = document.querySelector('#offline-detalle [data-offline-status]');
+      // refresh offline detail chips by reopening
+      const article = document.querySelector('a[href="/tareas/' + tareaId + '"] article');
+      const root = document.getElementById("tarea-detalle");
+      if (root) root.dataset.status = status;
+      document.querySelectorAll('a[href="/tareas/' + tareaId + '"] .bg-chip').forEach((el) => {
+        el.textContent = statusLabel(status);
+      });
+      document.querySelectorAll("#offline-detalle [data-offline-status-btn]").forEach((btn) => {
+        const on = btn.getAttribute("data-status") === status;
+        btn.className =
+          "rounded-full px-2 py-2 text-[11px] font-bold " + (on ? "bg-cta text-white" : "bg-paper text-ink");
+      });
+      const h1 = document.querySelector("#offline-detalle h1, h1.font-display");
+      if (h1 && status !== "DONE") h1.classList.remove("line-through", "opacity-60");
+      void article;
+      void badge;
+    }
     await captureListPanel();
     await updateOutboxUi();
     return true;
+  }
+
+  async function enqueueDone(tareaId) {
+    return enqueueStatus(tareaId, "DONE");
   }
 
   async function enqueueComment(tareaId, bodyText) {
@@ -697,6 +736,12 @@
       return;
     }
 
+    const statusApi = path.match(/\/api\/v1\/tareas\/(\d+)\/status/);
+    if (statusApi) {
+      evt.preventDefault();
+      return;
+    }
+
     if (isMutationRequest(path) || path.startsWith("/partials/")) {
       evt.preventDefault();
       if (path.startsWith("/partials/")) restoreListIfOffline();
@@ -714,6 +759,16 @@
         hideOfflineDetalle();
         history.pushState({}, "", "/");
         restoreListIfOffline();
+        return;
+      }
+
+      const statusBtn = evt.target.closest("[data-offline-status-btn]");
+      if (statusBtn) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        const id = statusBtn.getAttribute("data-offline-status-btn");
+        const st = statusBtn.getAttribute("data-status");
+        if (id && st) enqueueStatus(id, st);
         return;
       }
 
@@ -769,6 +824,15 @@
       }
 
       const action = form.getAttribute("action") || "";
+      const statusMatch = action.match(/\/tareas\/(\d+)\/status/);
+      if (statusMatch) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        const st = new FormData(form).get("status");
+        enqueueStatus(statusMatch[1], st);
+        return;
+      }
+
       const doneMatch = action.match(/\/tareas\/(\d+)\/done/);
       if (doneMatch) {
         evt.preventDefault();

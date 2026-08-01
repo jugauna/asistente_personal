@@ -134,7 +134,7 @@
       <span class="mb-1 block font-semibold">Prioridad</span>
       <select name="priority" class="w-full rounded-2xl border border-ink/10 bg-paper px-3 py-2.5">
         {% for p in priorities %}
-        <option value="{{ p }}" {% if p == "P2_MEDIUM" %}selected{% endif %}>{{ p|prioridad }}</option>
+        <option value="{{ p }}" {% if p == "P3_LOW" %}selected{% endif %}>{{ p|prioridad }}</option>
         {% endfor %}
       </select>
     </label>

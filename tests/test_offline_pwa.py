@@ -64,7 +64,7 @@ def test_api_mutations_for_outbox(auth_client: TestClient) -> None:
     """TC-O05 — endpoints que consume el flush del outbox."""
     created = auth_client.post(
         "/api/v1/tareas",
-        json={"title": "Outbox create target", "priority": "P2_MEDIUM"},
+        json={"title": "Outbox create target", "priority": "P3_LOW"},
     )
     assert created.status_code == 201
     tid = created.json()["id"]
