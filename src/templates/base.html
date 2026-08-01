@@ -3,9 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0d7377" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Asistente" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/static/icons/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
   <title>{% block title %}Asistente personal{% endblock %}</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script src="/static/js/htmx.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -36,13 +43,22 @@
         linear-gradient(180deg, #ebe6db 0%, #f3f0e8 40%, #e7efe8 100%);
       min-height: 100dvh;
     }
+    #offline-banner {
+      background: rgba(196, 92, 38, 0.12);
+      border: 1px solid rgba(196, 92, 38, 0.35);
+      color: #1a2332;
+    }
+    body.is-offline #btn-nueva { opacity: 0.45; pointer-events: none; }
   </style>
 </head>
 <body class="font-sans text-ink antialiased">
+  <div id="offline-banner" class="mx-4 mt-3 rounded-xl px-3 py-2 text-xs md:mx-8 md:text-sm" role="status" hidden></div>
   {% block body %}{% endblock %}
+  <script src="/static/js/offline.js" defer></script>
   <script>
     const PAGE_SIZE_KEY = "remasa.asistente-personal.pageSize";
     function openDrawer() {
+      if (document.body.classList.contains("is-offline")) return;
       document.getElementById("drawer")?.classList.add("open");
       document.getElementById("drawer-backdrop")?.classList.add("open");
     }

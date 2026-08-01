@@ -51,6 +51,8 @@ PUBLIC_PATHS = {
     "/logout",
     "/recuperar-clave",
     "/restablecer-clave",
+    "/sw.js",
+    "/manifest.webmanifest",
 }
 
 
@@ -69,6 +71,30 @@ templates.env.filters["prioridad"] = priority_label
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/sw.js")
+def service_worker() -> Response:
+    path = STATIC_DIR / "js" / "sw.js"
+    return Response(
+        path.read_text(encoding="utf-8"),
+        media_type="application/javascript; charset=utf-8",
+        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
+    )
+
+
+@app.get("/manifest.webmanifest")
+def web_manifest() -> Response:
+    path = STATIC_DIR / "manifest.webmanifest"
+    return Response(
+        path.read_text(encoding="utf-8"),
+        media_type="application/manifest+json; charset=utf-8",
+    )
+
+
+@app.get("/favicon.ico")
+def favicon() -> RedirectResponse:
+    return RedirectResponse(url="/static/icons/icon-192.png", status_code=302)
 
 
 @app.middleware("http")
