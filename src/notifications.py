@@ -110,7 +110,12 @@ def run_morning_digest(*, force: bool = False) -> bool:
         + "\n".join(lines)
         + f"\n\nAbrí el asistente: {_base_url()}/\n"
     )
-    ok = send_email(to=dest, subject=f"[Asistente] Digest matutino ({len(open_items)} tareas)", body=body)
+    ok = send_email(
+        to=dest,
+        subject=f"[Asistente] Digest matutino ({len(open_items)} tareas)",
+        body=body,
+        wait=True,
+    )
     if ok:
         db.mark_digest_sent(today)
     return ok
