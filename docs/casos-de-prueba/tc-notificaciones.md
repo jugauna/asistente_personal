@@ -10,6 +10,7 @@
 ## TC-N03 DONE dispara mail
 - `tests/test_notificaciones.py::test_mail_on_done`
 
-## TC-N04 Digest solo si hay pendientes
-- Con tareas no DONE · `run_morning_digest` · mail enviado; segunda vez mismo día no reenvía
-- `tests/test_notificaciones.py::test_digest_idempotent`
+## TC-N05 Resend HTTPS (Railway)
+- Con `RESEND_API_KEY`, `_deliver` usa Resend y no SMTP
+- `tests/test_mail.py::test_deliver_prefers_resend`
+- `tests/test_mail.py::test_deliver_resend_posts_https`

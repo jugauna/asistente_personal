@@ -1,4 +1,4 @@
-"""Envío de correo SMTP (mockeable)."""
+"""Envío de correo: Resend (HTTPS) o SMTP. Preferir Resend en Railway."""
 
 from __future__ import annotations
 
@@ -10,9 +10,11 @@ import ssl
 import threading
 from email.message import EmailMessage
 
+import httpx
+
 log = logging.getLogger(__name__)
 
-# Buffer para tests / modo sin SMTP
+# Buffer para tests / modo sin transport
 OUTBOX: list[dict[str, str]] = []
 
 
@@ -29,6 +31,21 @@ def clear_outbox() -> None:
 def _smtp_password() -> str:
     """Gmail muestra app passwords con espacios; SMTP espera sin espacios."""
     return "".join(os.getenv("SMTP_PASSWORD", "").split())
+
+
+def _resend_api_key() -> str:
+    return os.getenv("RESEND_API_KEY", "").strip()
+
+
+def _mail_from() -> str:
+    return os.getenv(
+        "SMTP_FROM",
+        os.getenv("RESEND_FROM", "Asistente <onboarding@resend.dev>"),
+    ).strip()
+
+
+def _has_transport() -> bool:
+    return bool(_resend_api_key() or os.getenv("SMTP_HOST", "").strip())
 
 
 def _connect_ipv4(host: str, port: int, timeout: float) -> socket.socket:
@@ -72,6 +89,40 @@ def _use_ssl(port: int) -> bool:
     return port == 465
 
 
+def _deliver_resend(*, to: str, subject: str, body: str) -> bool:
+    """HTTPS api.resend.com — funciona en Railway (SMTP a Gmail suele timeout)."""
+    api_key = _resend_api_key()
+    from_addr = _mail_from()
+    timeout = float(os.getenv("SMTP_TIMEOUT", "12"))
+    try:
+        response = httpx.post(
+            "https://api.resend.com/emails",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "from": from_addr,
+                "to": [to],
+                "subject": subject,
+                "text": body,
+            },
+            timeout=timeout,
+        )
+        if response.status_code >= 400:
+            log.error(
+                "Fallo Resend HTTP %s: %s",
+                response.status_code,
+                response.text[:500],
+            )
+            return False
+        log.info("Mail enviado (Resend): %s → %s", subject, to)
+        return True
+    except (httpx.HTTPError, OSError) as exc:
+        log.exception("Fallo Resend (%s): %s", type(exc).__name__, exc)
+        return False
+
+
 def _deliver_smtp(*, to: str, subject: str, body: str) -> bool:
     host = os.getenv("SMTP_HOST", "").strip()
     if not host:
@@ -80,7 +131,7 @@ def _deliver_smtp(*, to: str, subject: str, body: str) -> bool:
     port = int(os.getenv("SMTP_PORT", "587"))
     user = os.getenv("SMTP_USER", "").strip()
     password = _smtp_password()
-    from_addr = os.getenv("SMTP_FROM", user or "noreply@localhost").strip()
+    from_addr = _mail_from()
     use_tls = os.getenv("SMTP_TLS", "true").strip().lower() not in {"0", "false", "no"}
     use_ssl = _use_ssl(port)
     timeout = float(os.getenv("SMTP_TIMEOUT", "12"))
@@ -106,17 +157,23 @@ def _deliver_smtp(*, to: str, subject: str, body: str) -> bool:
                 if user:
                     smtp.login(user, password)
                 smtp.send_message(msg)
-        log.info("Mail enviado: %s → %s", subject, to)
+        log.info("Mail enviado (SMTP): %s → %s", subject, to)
         return True
     except (OSError, smtplib.SMTPException) as exc:
         log.exception("Fallo SMTP (%s): %s", type(exc).__name__, exc)
         return False
 
 
-def send_email(*, to: str, subject: str, body: str, wait: bool = False) -> bool:
-    """Encola en outbox y envía por SMTP.
+def _deliver(*, to: str, subject: str, body: str) -> bool:
+    if _resend_api_key():
+        return _deliver_resend(to=to, subject=subject, body=body)
+    return _deliver_smtp(to=to, subject=subject, body=body)
 
-    Por defecto el SMTP corre en background para no bloquear HTTP (crear tarea, etc.).
+
+def send_email(*, to: str, subject: str, body: str, wait: bool = False) -> bool:
+    """Encola en outbox y envía (Resend HTTPS o SMTP).
+
+    Por defecto el envío corre en background para no bloquear HTTP.
     Usá wait=True cuando el caller necesite el resultado real (p. ej. digest).
     """
     message = {"to": to, "subject": subject, "body": body}
@@ -126,18 +183,17 @@ def send_email(*, to: str, subject: str, body: str, wait: bool = False) -> bool:
         log.info("MAIL disabled — queued: %s → %s", subject, to)
         return True
 
-    host = os.getenv("SMTP_HOST", "").strip()
-    if not host:
-        log.info("SMTP_HOST vacío — mail en outbox: %s → %s", subject, to)
+    if not _has_transport():
+        log.info("Sin RESEND_API_KEY ni SMTP_HOST — mail en outbox: %s → %s", subject, to)
         return True
 
     if wait:
-        return _deliver_smtp(to=to, subject=subject, body=body)
+        return _deliver(to=to, subject=subject, body=body)
 
     threading.Thread(
-        target=_deliver_smtp,
+        target=_deliver,
         kwargs={"to": to, "subject": subject, "body": body},
         daemon=True,
-        name="smtp-send",
+        name="mail-send",
     ).start()
     return True

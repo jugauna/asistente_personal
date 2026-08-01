@@ -1,4 +1,4 @@
-"""Mail SMTP helpers — password Gmail, IPv4 y envío background."""
+"""Mail — Resend HTTPS, SMTP IPv4 y background."""
 
 from __future__ import annotations
 
@@ -14,12 +14,13 @@ def test_smtp_password_strips_spaces(monkeypatch) -> None:
 
 def test_send_email_background_does_not_block(monkeypatch) -> None:
     monkeypatch.setenv("MAIL_ENABLED", "true")
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
     monkeypatch.setenv("SMTP_HOST", "smtp.example.test")
     monkeypatch.setenv("SMTP_USER", "u@example.com")
     monkeypatch.setenv("SMTP_PASSWORD", "secret")
     mail.clear_outbox()
 
-    with patch.object(mail, "_deliver_smtp", return_value=True) as deliver:
+    with patch.object(mail, "_deliver", return_value=True) as deliver:
         with patch("src.mail.threading.Thread") as thread_cls:
             ok = mail.send_email(to="a@b.c", subject="Hi", body="x", wait=False)
             assert ok is True
@@ -28,12 +29,12 @@ def test_send_email_background_does_not_block(monkeypatch) -> None:
             deliver.assert_not_called()
 
 
-def test_send_email_wait_calls_smtp(monkeypatch) -> None:
+def test_send_email_wait_calls_deliver(monkeypatch) -> None:
     monkeypatch.setenv("MAIL_ENABLED", "true")
-    monkeypatch.setenv("SMTP_HOST", "smtp.example.test")
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
     mail.clear_outbox()
 
-    with patch.object(mail, "_deliver_smtp", return_value=True) as deliver:
+    with patch.object(mail, "_deliver", return_value=True) as deliver:
         ok = mail.send_email(to="a@b.c", subject="Hi", body="x", wait=True)
         assert ok is True
         deliver.assert_called_once()
@@ -62,12 +63,43 @@ def test_connect_ipv4_uses_af_inet() -> None:
             fake_sock.connect.assert_called_once_with(("1.2.3.4", 587))
 
 
+def test_deliver_prefers_resend(monkeypatch) -> None:
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.test")
+    with patch.object(mail, "_deliver_resend", return_value=True) as resend:
+        with patch.object(mail, "_deliver_smtp", return_value=True) as smtp:
+            assert mail._deliver(to="a@b.c", subject="S", body="B") is True
+            resend.assert_called_once()
+            smtp.assert_not_called()
+
+
+def test_deliver_resend_posts_https(monkeypatch) -> None:
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    monkeypatch.setenv("SMTP_FROM", "Asistente <onboarding@resend.dev>")
+
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.text = "{}"
+
+    with patch("src.mail.httpx.post", return_value=mock_resp) as post:
+        ok = mail._deliver_resend(to="jugauna@gmail.com", subject="Hola", body="cuerpo")
+        assert ok is True
+        post.assert_called_once()
+        args, kwargs = post.call_args
+        assert args[0] == "https://api.resend.com/emails"
+        assert kwargs["headers"]["Authorization"] == "Bearer re_test"
+        assert kwargs["json"]["to"] == ["jugauna@gmail.com"]
+        assert kwargs["json"]["from"] == "Asistente <onboarding@resend.dev>"
+
+
 def test_deliver_uses_ipv4_smtp(monkeypatch) -> None:
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
     monkeypatch.setenv("SMTP_HOST", "smtp.example.test")
     monkeypatch.setenv("SMTP_PORT", "587")
     monkeypatch.setenv("SMTP_USER", "u@example.com")
     monkeypatch.setenv("SMTP_PASSWORD", "secret")
     monkeypatch.setenv("SMTP_TLS", "true")
+    monkeypatch.setenv("SMTP_FROM", "u@example.com")
 
     smtp = MagicMock()
     smtp.__enter__.return_value = smtp
