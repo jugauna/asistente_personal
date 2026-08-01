@@ -1,9 +1,8 @@
-"""Mail SMTP helpers — password Gmail y envío background."""
+"""Mail SMTP helpers — password Gmail, IPv4 y envío background."""
 
 from __future__ import annotations
 
-import os
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from src import mail
 
@@ -38,3 +37,47 @@ def test_send_email_wait_calls_smtp(monkeypatch) -> None:
         ok = mail.send_email(to="a@b.c", subject="Hi", body="x", wait=True)
         assert ok is True
         deliver.assert_called_once()
+
+
+def test_use_ssl_auto_on_465(monkeypatch) -> None:
+    monkeypatch.delenv("SMTP_SSL", raising=False)
+    assert mail._use_ssl(465) is True
+    assert mail._use_ssl(587) is False
+    monkeypatch.setenv("SMTP_SSL", "true")
+    assert mail._use_ssl(587) is True
+
+
+def test_connect_ipv4_uses_af_inet() -> None:
+    fake_sock = MagicMock()
+    with patch(
+        "src.mail.socket.getaddrinfo",
+        return_value=[(mail.socket.AF_INET, mail.socket.SOCK_STREAM, 6, "", ("1.2.3.4", 587))],
+    ) as gai:
+        with patch("src.mail.socket.socket", return_value=fake_sock) as sock_cls:
+            result = mail._connect_ipv4("smtp.example.test", 587, 5.0)
+            assert result is fake_sock
+            gai.assert_called_once()
+            assert gai.call_args[0][2] == mail.socket.AF_INET
+            sock_cls.assert_called_once()
+            fake_sock.connect.assert_called_once_with(("1.2.3.4", 587))
+
+
+def test_deliver_uses_ipv4_smtp(monkeypatch) -> None:
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.test")
+    monkeypatch.setenv("SMTP_PORT", "587")
+    monkeypatch.setenv("SMTP_USER", "u@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "secret")
+    monkeypatch.setenv("SMTP_TLS", "true")
+
+    smtp = MagicMock()
+    smtp.__enter__.return_value = smtp
+    smtp.__exit__.return_value = False
+
+    with patch.object(mail, "SMTPForceIPv4", return_value=smtp) as cls:
+        with patch("src.mail.ssl.create_default_context"):
+            ok = mail._deliver_smtp(to="a@b.c", subject="S", body="B")
+            assert ok is True
+            cls.assert_called_once()
+            smtp.starttls.assert_called_once()
+            smtp.login.assert_called_once_with("u@example.com", "secret")
+            smtp.send_message.assert_called_once()
