@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}Asistente personal{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: "#1a2332",
+            paper: "#f3f0e8",
+            accent: "#0d7377",
+            accentsoft: "#14919b",
+            warn: "#c45c26",
+          },
+          fontFamily: {
+            display: ['"Source Serif 4"', "Georgia", "serif"],
+            sans: ['"DM Sans"', "system-ui", "sans-serif"],
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      background:
+        radial-gradient(1200px 600px at 10% -10%, rgba(13, 115, 119, 0.18), transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, rgba(196, 92, 38, 0.12), transparent 50%),
+        linear-gradient(180deg, #ebe6db 0%, #f3f0e8 40%, #e7efe8 100%);
+      min-height: 100dvh;
+    }
+  </style>
+</head>
+<body class="font-sans text-ink antialiased">
+  {% block body %}{% endblock %}
+  <script>
+    const PAGE_SIZE_KEY = "remasa.asistente-personal.pageSize";
+    function openDrawer() {
+      document.getElementById("drawer")?.classList.add("open");
+      document.getElementById("drawer-backdrop")?.classList.add("open");
+    }
+    function closeDrawer() {
+      document.getElementById("drawer")?.classList.remove("open");
+      document.getElementById("drawer-backdrop")?.classList.remove("open");
+    }
+    function rememberPageSize(selectEl) {
+      try { localStorage.setItem(PAGE_SIZE_KEY, selectEl.value); } catch (_) {}
+    }
+    function applyStoredPageSize() {
+      const select = document.getElementById("page-size");
+      if (!select) return;
+      try {
+        const stored = localStorage.getItem(PAGE_SIZE_KEY);
+        if (stored && ["10", "25", "50"].includes(stored) && stored !== select.value) {
+          select.value = stored;
+          select.dispatchEvent(new Event("change"));
+        }
+      } catch (_) {}
+    }
+    function togglePassword(id, btn) {
+      const input = document.getElementById(id);
+      if (!input) return;
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.textContent = show ? "Ocultar" : "Ver";
+    }
+    document.addEventListener("DOMContentLoaded", applyStoredPageSize);
+    document.body.addEventListener("htmx:afterRequest", (evt) => {
+      if (evt.detail?.elt?.id === "create-form" && evt.detail.successful) {
+        closeDrawer();
+        evt.detail.elt.reset();
+      }
+    });
+  </script>
+</body>
+</html>

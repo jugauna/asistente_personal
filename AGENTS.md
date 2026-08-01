@@ -46,3 +46,12 @@ Estándares corporativos para repositorios bajo `remasa-ar`.
 ## Overrides de proyecto
 
 Este archivo es la base corporativa. Cada repo puede extender `AGENTS.md` con reglas de negocio propias y añadir rules/skills locales sin contradecir este estándar.
+
+### Stack UI (este repo)
+
+- **Jinja2 + HTMX + Tailwind CSS** (server-rendered, mobile-first). No aplica el default TypeScript/React para la UI de este MVP.
+- Templates en `src/templates/`; estáticos en `src/static/` si hace falta.
+- Rule local: `.cursor/rules/frontend-htmx.mdc`
+- Dominio: **tareas**/recordatorios + comentarios — `docs/specs/tareas-v1.md`
+- Auth: cookie de sesión + bcrypt — `docs/specs/auth-v1.md`
+- Mails SMTP + digest — `docs/specs/notificaciones-v1.md`

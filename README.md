@@ -2,15 +2,15 @@
 
 > Proyecto Remasa — scaffold desde [remasa-landing](https://github.com/remasa-ar/remasa-landing)
 
-Estándares: [AGENTS.md](AGENTS.md) · [CLAUDE.md](CLAUDE.md) · [.ai/rules/](.ai/rules/)
+MVP: **tareas** + comentarios + login + mails. Specs en `docs/specs/`.
 
-## Desarrollo (Docker)
+## Desarrollo
 
 ```bash
 cp .env.example .env
-docker compose up --build
+docker compose up --build app
 ```
 
-## SDD
+http://localhost:8000 — login seed: `ADMIN_EMAIL` / `ADMIN_PASSWORD` (default `admin@asistente.local` / `admin-change-me`).
 
-Spec en `docs/specs/` → CU/TC → código → `tests/`.
+Tests: `make test` o `docker compose run --rm test`

@@ -1,0 +1,52 @@
+"""UI tareas — TC-T05 / TC-T06."""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+
+def test_index_renders_tareas(auth_client: TestClient) -> None:
+    """TC-T05."""
+    created = auth_client.post("/api/v1/tareas", json={"title": "Visible en UI"}).json()
+    auth_client.post(
+        f"/api/v1/tareas/{created['id']}/comentarios",
+        json={"body": "Comentario en lista"},
+    )
+    response = auth_client.get("/")
+    assert response.status_code == 200
+    assert "Asistente" in response.text
+    assert "Visible en UI" in response.text
+    assert "Comentario en lista" in response.text
+    assert f'/tareas/{created["id"]}' in response.text
+    assert "Editar nombre" not in response.text
+
+
+def test_detalle_con_comentarios(auth_client: TestClient) -> None:
+    """TC-T06."""
+    created = auth_client.post("/api/v1/tareas", json={"title": "Detalle"}).json()
+    tid = created["id"]
+    auth_client.post(f"/api/v1/tareas/{tid}/comentarios", json={"body": "Hola hilo"})
+    response = auth_client.get(f"/tareas/{tid}")
+    assert response.status_code == 200
+    assert "Detalle" in response.text
+    assert "Hola hilo" in response.text
+    assert "comentarios" in response.text.lower()
+    assert "Editar nombre" in response.text
+    assert "Pendiente" in response.text
+    assert "Media" in response.text
+    assert "PENDING" not in response.text
+
+
+def test_rename_from_detalle(auth_client: TestClient) -> None:
+    """Renombrar desde el detalle (no desde el listado)."""
+    created = auth_client.post("/api/v1/tareas", json={"title": "Antes"}).json()
+    tid = created["id"]
+    response = auth_client.post(
+        f"/tareas/{tid}/titulo",
+        data={"title": "Después"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == f"/tareas/{tid}"
+    detail = auth_client.get(f"/tareas/{tid}")
+    assert "Después" in detail.text

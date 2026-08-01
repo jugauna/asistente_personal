@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ tarea.title }} — Asistente{% endblock %}
+{% block body %}
+<header class="px-4 pt-6 pb-3 md:px-8 md:pt-8 max-w-3xl mx-auto">
+  <a href="/" class="text-xs text-accent">← Volver</a>
+
+  <div id="title-view" class="{% if edit_title %}hidden{% endif %} mt-2">
+    <div class="flex flex-wrap items-start gap-2">
+      <h1 class="font-display text-2xl md:text-4xl min-w-0 flex-1 {% if tarea.status == 'DONE' %}line-through opacity-60{% endif %}">
+        {{ tarea.title }}
+      </h1>
+      <button
+        type="button"
+        id="btn-edit-title"
+        class="shrink-0 rounded-lg border border-ink/15 bg-white/70 px-3 py-1.5 text-xs font-semibold text-ink/70"
+        onclick="enableTitleEdit()"
+      >Editar nombre</button>
+    </div>
+  </div>
+
+  <form
+    id="title-edit"
+    method="post"
+    action="/tareas/{{ tarea.id }}/titulo"
+    class="{% if not edit_title %}hidden{% endif %} mt-2 space-y-2"
+  >
+    <label class="block text-sm">
+      <span class="mb-1 block font-medium">Nombre de la tarea</span>
+      <input
+        id="title-input"
+        name="title"
+        value="{{ tarea.title }}"
+        maxlength="150"
+        required
+        class="w-full rounded-lg border border-ink/15 bg-white px-3 py-2.5 text-base font-semibold"
+      />
+    </label>
+    <div class="flex flex-wrap gap-2">
+      <button type="submit" class="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white">Guardar</button>
+      <button type="button" class="rounded-lg border border-ink/15 bg-white/70 px-4 py-2 text-xs font-semibold text-ink/70" onclick="cancelTitleEdit()">Cancelar</button>
+    </div>
+  </form>
+
+  <p class="mt-2 flex flex-wrap gap-1.5 text-[11px] uppercase tracking-wide text-ink/55">
+    <span class="rounded bg-ink/5 px-1.5 py-0.5">{{ tarea.status|estado }}</span>
+    <span class="rounded bg-accent/10 px-1.5 py-0.5 text-accent">{{ tarea.priority|prioridad }}</span>
+    {% if tarea.due_date %}
+    <span class="rounded bg-warn/10 px-1.5 py-0.5 text-warn">{{ tarea.due_date[:16] }}</span>
+    {% endif %}
+  </p>
+  {% if tarea.description %}
+  <p class="mt-3 text-sm text-ink/80 whitespace-pre-wrap">{{ tarea.description }}</p>
+  {% endif %}
+  <div class="mt-4 flex gap-2">
+    {% if tarea.status != 'DONE' %}
+    <form method="post" action="/tareas/{{ tarea.id }}/done">
+      <button type="submit" class="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white">Marcar hecha</button>
+    </form>
+    {% endif %}
+  </div>
+</header>
+
+<main class="px-4 pb-10 md:px-8 max-w-3xl mx-auto">
+  <h2 class="font-display text-xl mb-3">Comentarios</h2>
+  <section class="space-y-2 mb-6" data-testid="comentarios">
+    {% if comentarios %}
+      {% for c in comentarios %}
+      <article class="rounded-xl border border-ink/10 bg-white/70 p-3 text-sm">
+        <p class="text-[11px] text-ink/45">{{ c.author_email }} · {{ c.created_at[:16] }}</p>
+        <p class="mt-1 whitespace-pre-wrap">{{ c.body }}</p>
+      </article>
+      {% endfor %}
+    {% else %}
+      <p class="text-sm text-ink/50">Todavía no hay comentarios.</p>
+    {% endif %}
+  </section>
+
+  <form method="post" action="/tareas/{{ tarea.id }}/comentarios" class="space-y-3 rounded-xl border border-ink/10 bg-white/70 p-4">
+    <label class="block text-sm">
+      <span class="mb-1 block font-medium">Agregar comentario</span>
+      <textarea name="body" rows="3" required maxlength="4000" class="w-full rounded-lg border border-ink/15 bg-white px-3 py-2.5"></textarea>
+    </label>
+    {% if error %}
+    <p class="text-sm text-warn">{{ error }}</p>
+    {% endif %}
+    <button type="submit" class="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white">Publicar</button>
+  </form>
+</main>
+
+<script>
+  function enableTitleEdit() {
+    document.getElementById("title-view")?.classList.add("hidden");
+    document.getElementById("title-edit")?.classList.remove("hidden");
+    document.getElementById("title-input")?.focus();
+  }
+  function cancelTitleEdit() {
+    document.getElementById("title-edit")?.classList.add("hidden");
+    document.getElementById("title-view")?.classList.remove("hidden");
+  }
+</script>
+{% endblock %}

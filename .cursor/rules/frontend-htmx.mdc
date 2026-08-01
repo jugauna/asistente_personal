@@ -1,0 +1,13 @@
+---
+description: UI Jinja2 + HTMX + Tailwind (override Asistente-personal)
+globs: src/templates/**/*.html,src/static/**/*
+alwaysApply: false
+---
+
+# Frontend HTMX (override de proyecto)
+
+- Mobile-first con Tailwind (clases responsive `sm:` / `md:`).
+- Interactividad con HTMX (`hx-get`, `hx-post`, `hx-target`, `hx-swap`); evitar full reload salvo navegación inicial.
+- Listas: `PaginationBar` Remasa — pageSize 10/25/50, meta inicio–fin, primera/anterior/siguiente/última.
+- Formularios de alta en drawer/panel usable en celular.
+- No introducir React/Next en este repo salvo decisión explícita de migración.

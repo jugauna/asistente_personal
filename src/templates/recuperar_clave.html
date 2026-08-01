@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Recuperar clave{% endblock %}
+{% block body %}
+<main class="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
+  <p class="font-display text-3xl">Recuperar clave</p>
+  <p class="mt-1 text-sm text-ink/65">Te enviamos un enlace si el email está registrado.</p>
+
+  <form method="post" action="/recuperar-clave" class="mt-8 space-y-3 rounded-2xl border border-ink/10 bg-white/70 p-5">
+    <input
+      type="email"
+      name="email"
+      required
+      placeholder="Email"
+      class="w-full rounded-lg border border-ink/15 bg-white px-3 py-2.5"
+    />
+    {% if message %}
+    <p class="text-sm text-accent">{{ message }}</p>
+    {% endif %}
+    {% if error %}
+    <p class="text-sm text-warn">{{ error }}</p>
+    {% endif %}
+    <button type="submit" class="w-full rounded-xl bg-accent py-3 text-sm font-semibold text-white">Enviar enlace</button>
+    <p class="text-center text-xs"><a href="/login" class="text-accent">Volver al login</a></p>
+  </form>
+</main>
+{% endblock %}

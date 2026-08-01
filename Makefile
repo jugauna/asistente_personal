@@ -10,4 +10,4 @@ logs:
 	docker compose logs -f app
 
 test:
-	docker compose run --rm app pytest -q
+	docker compose run --rm test

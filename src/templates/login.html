@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Ingresar — Asistente{% endblock %}
+{% block body %}
+<main class="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
+  <p class="font-display text-4xl tracking-tight">Asistente</p>
+  <p class="mt-1 text-sm text-ink/65">Ingresá con tu email y contraseña</p>
+
+  <form method="post" action="/login" class="mt-8 space-y-3 rounded-2xl border border-ink/10 bg-white/70 p-5 shadow-sm">
+    <input type="hidden" name="next" value="{{ next or '/' }}" />
+    <label class="block text-sm">
+      <span class="sr-only">Email</span>
+      <input
+        type="email"
+        name="email"
+        required
+        autocomplete="username"
+        placeholder="Email"
+        value="{{ email or '' }}"
+        class="w-full rounded-lg border border-ink/15 bg-white px-3 py-2.5"
+      />
+    </label>
+    <label class="block text-sm">
+      <span class="sr-only">Contraseña</span>
+      <div class="relative">
+        <input
+          id="password"
+          type="password"
+          name="password"
+          required
+          autocomplete="current-password"
+          placeholder="Contraseña"
+          class="w-full rounded-lg border border-ink/15 bg-white px-3 py-2.5 pr-16"
+        />
+        <button
+          type="button"
+          class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-accent"
+          onclick="togglePassword('password', this)"
+        >Ver</button>
+      </div>
+    </label>
+    {% if error %}
+    <p class="text-sm text-warn">{{ error }}</p>
+    {% endif %}
+    <button type="submit" class="w-full rounded-xl bg-accent py-3 text-sm font-semibold text-white">Ingresar</button>
+    <p class="text-center text-xs text-ink/55">
+      <a href="/recuperar-clave" class="text-accent underline-offset-2 hover:underline">¿Olvidaste tu contraseña?</a>
+    </p>
+  </form>
+</main>
+{% endblock %}
