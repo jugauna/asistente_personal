@@ -54,6 +54,8 @@ def test_offline_js_has_outbox(client: TestClient) -> None:
     assert "flushOutbox" in text
     assert "enqueueOutbox" in text
     assert "summarizeOutboxEntry" in text
+    assert "openTareaOffline" in text
+    assert "htmx.process" in text or "reprocessHtmx" in text
     assert "/api/v1/tareas" in text
     assert '"DONE"' in text or "status: \"DONE\"" in text or 'status: "DONE"' in text
 

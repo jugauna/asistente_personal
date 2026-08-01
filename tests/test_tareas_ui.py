@@ -34,7 +34,8 @@ def test_detalle_con_comentarios(auth_client: TestClient) -> None:
     assert "Editar nombre" in response.text
     assert "Pendiente" in response.text
     assert "Media" in response.text
-    assert "PENDING" not in response.text
+    assert ">PENDING<" not in response.text
+    assert "data-status=\"PENDING\"" in response.text
 
 
 def test_rename_from_detalle(auth_client: TestClient) -> None:
@@ -50,3 +51,24 @@ def test_rename_from_detalle(auth_client: TestClient) -> None:
     assert response.headers["location"] == f"/tareas/{tid}"
     detail = auth_client.get(f"/tareas/{tid}")
     assert "Después" in detail.text
+
+
+def test_done_hides_edit_title(auth_client: TestClient) -> None:
+    """Tarea hecha: sin botón editar nombre."""
+    created = auth_client.post("/api/v1/tareas", json={"title": "Cerrar"}).json()
+    tid = created["id"]
+    auth_client.patch(f"/api/v1/tareas/{tid}/status", json={"status": "DONE"})
+    detail = auth_client.get(f"/tareas/{tid}")
+    assert detail.status_code == 200
+    assert "Editar nombre" not in detail.text
+    assert "Marcar hecha" not in detail.text
+
+
+def test_cannot_rename_done_tarea(auth_client: TestClient) -> None:
+    created = auth_client.post("/api/v1/tareas", json={"title": "Hecha"}).json()
+    tid = created["id"]
+    auth_client.patch(f"/api/v1/tareas/{tid}/status", json={"status": "DONE"})
+    api = auth_client.patch(f"/api/v1/tareas/{tid}", json={"title": "Nuevo"})
+    assert api.status_code == 422
+    ui = auth_client.post(f"/tareas/{tid}/titulo", data={"title": "Nuevo"})
+    assert ui.status_code == 422

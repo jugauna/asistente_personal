@@ -1,11 +1,12 @@
 /**
- * Offline lista + outbox — patrón Pescio (última página + FIFO sync).
+ * Offline lista + outbox + detalle — patrón Pescio.
  */
 (function () {
   const DB_NAME = "asistente_offline";
-  const DB_VER = 2;
+  const DB_VER = 3;
   const STORE = "list_cache";
   const OUTBOX = "outbox";
+  const DETAIL = "tarea_cache";
   const CACHE_KEY = "tareas_list";
 
   function openDb() {
@@ -18,6 +19,9 @@
         }
         if (!db.objectStoreNames.contains(OUTBOX)) {
           db.createObjectStore(OUTBOX, { keyPath: "id", autoIncrement: true });
+        }
+        if (!db.objectStoreNames.contains(DETAIL)) {
+          db.createObjectStore(DETAIL, { keyPath: "id" });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -40,6 +44,26 @@
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, "readonly");
       const req = tx.objectStore(STORE).get(CACHE_KEY);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveTareaDetail(payload) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DETAIL, "readwrite");
+      tx.objectStore(DETAIL).put({ ...payload, syncedAt: new Date().toISOString() });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function getTareaDetail(id) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DETAIL, "readonly");
+      const req = tx.objectStore(DETAIL).get(String(id));
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => reject(req.error);
     });
@@ -139,18 +163,21 @@
       return "Nueva · " + truncate(title, 60);
     }
     if (kind === "done") {
-      const id = String(entry.url || "").match(/\/tareas\/(\d+)/)?.[1];
-      const title = entry.label && !String(entry.label).startsWith("DONE")
-        ? entry.label
-        : id
-          ? "tarea #" + id
-          : "tarea";
+      const id = String(entry.url || "").match(/\/tareas\/(\d+)/);
+      const tid = id ? id[1] : null;
+      const title =
+        entry.label && !String(entry.label).startsWith("DONE")
+          ? entry.label
+          : tid
+            ? "tarea #" + tid
+            : "tarea";
       return "Hecha · " + truncate(title, 60);
     }
     if (kind === "comment") {
-      const id = String(entry.url || "").match(/\/tareas\/(\d+)/)?.[1];
+      const id = String(entry.url || "").match(/\/tareas\/(\d+)/);
+      const tid = id ? id[1] : null;
       const excerpt = truncate(body.body || entry.label || "", 50);
-      return "Comentario" + (id ? " en #" + id : "") + " · " + (excerpt || "(vacío)");
+      return "Comentario" + (tid ? " en #" + tid : "") + " · " + (excerpt || "(vacío)");
     }
     return truncate(entry.label || entry.url || "Acción pendiente", 70);
   }
@@ -161,6 +188,12 @@
     return s.slice(0, max - 1) + "…";
   }
 
+  function reprocessHtmx(root) {
+    if (root && window.htmx && typeof window.htmx.process === "function") {
+      window.htmx.process(root);
+    }
+  }
+
   function setOfflineUi(offline, meta) {
     const banner = document.getElementById("offline-banner");
     if (banner) {
@@ -169,7 +202,7 @@
         banner.textContent =
           "Sin conexión — mostrando la última lista sincronizada" +
           when +
-          ". Podés crear, marcar hecha o comentar; se sync al reconectar.";
+          ". Podés abrir tareas vistas, crear, marcar hecha o comentar; se sync al reconectar.";
         banner.hidden = false;
       } else {
         banner.hidden = true;
@@ -202,6 +235,24 @@
     });
   }
 
+  async function captureDetailPage() {
+    const root = document.getElementById("tarea-detalle");
+    if (!root || !navigator.onLine) return;
+    const id = root.dataset.tareaId;
+    if (!id) return;
+    const desc = document.querySelector("[data-testid=tarea-description]");
+    const comentarios = document.querySelector("[data-testid=comentarios]");
+    await saveTareaDetail({
+      id: String(id),
+      title: root.dataset.title || document.querySelector("h1.font-display")?.textContent?.trim() || "",
+      status: root.dataset.status || "PENDING",
+      priority: root.dataset.priority || "P2_MEDIUM",
+      due: root.dataset.due || "",
+      description: desc ? desc.textContent : "",
+      comentariosHtml: comentarios ? comentarios.innerHTML : "",
+    });
+  }
+
   async function restoreListIfOffline() {
     if (navigator.onLine) {
       setOfflineUi(false);
@@ -209,9 +260,11 @@
     }
     const snap = await getListSnapshot();
     setOfflineUi(true, snap);
+    hideOfflineDetalle();
     const panel = document.getElementById("tarea-panel");
     if (panel && snap?.html) {
       panel.innerHTML = snap.html;
+      reprocessHtmx(panel);
       return true;
     }
     if (panel) {
@@ -244,6 +297,16 @@
       P3_LOW: "Baja",
     };
     return map[p] || p;
+  }
+
+  function statusLabel(s) {
+    const map = {
+      PENDING: "Pendiente",
+      IN_PROGRESS: "En progreso",
+      BLOCKED: "Bloqueada",
+      DONE: "Hecha",
+    };
+    return map[s] || s;
   }
 
   function prependLocalDraft(body) {
@@ -285,6 +348,7 @@
       due +
       "</p></div></div>";
     list.insertBefore(article, list.firstChild);
+    reprocessHtmx(panel);
   }
 
   function escapeHtml(s) {
@@ -305,17 +369,24 @@
       article?.querySelector("button")?.remove();
     });
     const title = document.querySelector("h1.font-display");
-    if (title && location.pathname === "/tareas/" + id) {
+    if (title && (location.pathname === "/tareas/" + id || document.getElementById("offline-detalle"))) {
       title.classList.add("line-through", "opacity-60");
       document.querySelector('form[action="/tareas/' + id + '/done"]')?.remove();
+      document.getElementById("btn-edit-title")?.remove();
+      document.getElementById("title-edit")?.remove();
+      const offlineDone = document.querySelector("#offline-detalle [data-offline-done]");
+      offlineDone?.remove();
     }
+    captureListPanel();
   }
 
   function appendCommentOptimistic(tareaId, body) {
-    if (location.pathname !== "/tareas/" + String(tareaId)) return;
+    const onDetail =
+      location.pathname === "/tareas/" + String(tareaId) ||
+      document.getElementById("offline-detalle")?.dataset.tareaId === String(tareaId);
+    if (!onDetail) return;
     const section = document.querySelector('[data-testid="comentarios"]');
     if (!section) return;
-    const empty = section.querySelector("p.text-ink\\/50, p.text-sm.text-ink\\/50");
     section.querySelectorAll("p").forEach((p) => {
       if (p.textContent && p.textContent.includes("Todavía no hay")) p.remove();
     });
@@ -327,6 +398,126 @@
       escapeHtml(body) +
       "</p>";
     section.appendChild(article);
+  }
+
+  function hideOfflineDetalle() {
+    document.getElementById("offline-detalle")?.remove();
+    const filters = document.getElementById("filters");
+    if (filters) filters.hidden = false;
+    const panel = document.getElementById("tarea-panel");
+    if (panel) panel.hidden = false;
+    const pagination = document.querySelector("[data-testid=pagination-bar]");
+    if (pagination) pagination.hidden = false;
+    const btn = document.getElementById("btn-nueva");
+    if (btn) btn.hidden = false;
+  }
+
+  async function openTareaOffline(id, article) {
+    const snap = await getTareaDetail(id);
+    let title = snap?.title;
+    let status = snap?.status || "PENDING";
+    let priority = snap?.priority || "P2_MEDIUM";
+    let due = snap?.due || "";
+    let description = snap?.description || "";
+    let comentariosHtml = snap?.comentariosHtml || "";
+
+    if (!title && article) {
+      title = article.querySelector("h3")?.textContent?.trim() || "Tarea #" + id;
+      const badges = article.querySelectorAll(".uppercase span, p.uppercase span");
+      // best-effort from list card text
+      const cardText = article.textContent || "";
+      if (cardText.includes("Hecha") || article.querySelector("h3.line-through")) status = "DONE";
+    }
+    title = title || "Tarea #" + id;
+
+    const outbox = await listOutbox();
+    const pendingDone = outbox.some(
+      (e) => e.kind === "done" && String(e.url || "").includes("/tareas/" + id + "/")
+    );
+    if (pendingDone) status = "DONE";
+
+    const pendingComments = outbox.filter(
+      (e) => e.kind === "comment" && String(e.url || "").includes("/tareas/" + id + "/")
+    );
+
+    if (!comentariosHtml) {
+      comentariosHtml = '<p class="text-sm text-ink/50">Todavía no hay comentarios.</p>';
+    }
+    for (const entry of pendingComments) {
+      const body = entry.body?.body || entry.label || "";
+      comentariosHtml +=
+        '<article class="rounded-xl border border-dashed border-accent/40 bg-accent/5 p-3 text-sm">' +
+        '<p class="text-[11px] text-accent">Pendiente de sincronizar</p>' +
+        '<p class="mt-1 whitespace-pre-wrap">' +
+        escapeHtml(body) +
+        "</p></article>";
+    }
+
+    const filters = document.getElementById("filters");
+    const panel = document.getElementById("tarea-panel");
+    const pagination = document.querySelector("[data-testid=pagination-bar]");
+    if (filters) filters.hidden = true;
+    if (panel) panel.hidden = true;
+    if (pagination) pagination.hidden = true;
+    document.getElementById("btn-nueva")?.setAttribute("hidden", "");
+
+    let view = document.getElementById("offline-detalle");
+    if (!view) {
+      view = document.createElement("div");
+      view.id = "offline-detalle";
+      const main = document.querySelector("main") || document.body;
+      main.parentNode.insertBefore(view, main.nextSibling);
+    }
+    view.dataset.tareaId = String(id);
+    view.hidden = false;
+
+    const doneBlock =
+      status === "DONE"
+        ? ""
+        : '<div class="mt-4" data-offline-done>' +
+          '<button type="button" class="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white" data-offline-done-btn="' +
+          id +
+          '">Marcar hecha</button></div>';
+
+    view.innerHTML =
+      '<div class="px-4 pt-4 pb-10 md:px-8 max-w-3xl mx-auto">' +
+      '<button type="button" class="text-xs text-accent" data-offline-back>← Volver</button>' +
+      '<h1 class="font-display text-2xl md:text-4xl mt-2 ' +
+      (status === "DONE" ? "line-through opacity-60" : "") +
+      '">' +
+      escapeHtml(title) +
+      "</h1>" +
+      '<p class="mt-2 flex flex-wrap gap-1.5 text-[11px] uppercase tracking-wide text-ink/55">' +
+      '<span class="rounded bg-ink/5 px-1.5 py-0.5">' +
+      escapeHtml(statusLabel(status)) +
+      "</span>" +
+      '<span class="rounded bg-accent/10 px-1.5 py-0.5 text-accent">' +
+      escapeHtml(priorityLabel(priority)) +
+      "</span>" +
+      (due
+        ? '<span class="rounded bg-warn/10 px-1.5 py-0.5 text-warn">' + escapeHtml(String(due).slice(0, 16)) + "</span>"
+        : "") +
+      "</p>" +
+      (description
+        ? '<p class="mt-3 text-sm text-ink/80 whitespace-pre-wrap">' + escapeHtml(description) + "</p>"
+        : '<p class="mt-3 text-xs text-ink/45">Vista offline' +
+          (snap ? "" : " (resumen desde la lista; abrí online para cachear detalle completo)") +
+          ".</p>") +
+      doneBlock +
+      '<h2 class="font-display text-xl mt-8 mb-3">Comentarios</h2>' +
+      '<section class="space-y-2 mb-6" data-testid="comentarios">' +
+      comentariosHtml +
+      "</section>" +
+      '<form class="space-y-3 rounded-xl border border-ink/10 bg-white/70 p-4" data-offline-comment="' +
+      id +
+      '">' +
+      '<label class="block text-sm"><span class="mb-1 block font-medium">Agregar comentario</span>' +
+      '<textarea name="body" rows="3" required maxlength="4000" class="w-full rounded-lg border border-ink/15 bg-white px-3 py-2.5"></textarea></label>' +
+      '<button type="submit" class="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white">Publicar</button>' +
+      "</form></div>";
+
+    history.pushState({ offlineDetalle: id }, "", "/tareas/" + id);
+    await updateOutboxUi();
   }
 
   async function enqueueCreateFromForm(form) {
@@ -355,17 +546,13 @@
     return true;
   }
 
-  function extractTareaIdFromPath(path) {
-    const m = String(path).match(/\/tareas\/(\d+)(?:\/|$)/);
-    return m ? m[1] : null;
-  }
-
   async function enqueueDone(tareaId) {
     if (!tareaId || String(tareaId).startsWith("local")) return false;
     const titleEl = document.querySelector('a[href="/tareas/' + tareaId + '"] h3');
     const title =
       titleEl?.textContent?.trim() ||
       document.querySelector("h1.font-display")?.textContent?.trim() ||
+      document.querySelector("#offline-detalle h1")?.textContent?.trim() ||
       "tarea #" + tareaId;
     await enqueueOutbox({
       kind: "done",
@@ -423,7 +610,7 @@
     } catch (_) {
       await updateOutboxUi();
     }
-    window.location.reload();
+    window.location.href = "/";
   }
 
   function registerSw() {
@@ -443,14 +630,31 @@
   document.addEventListener("DOMContentLoaded", async () => {
     registerSw();
     const online = await pingOnline();
+    const detailMatch = location.pathname.match(/^\/tareas\/(\d+)\/?$/);
+
     if (!online) {
-      await restoreListIfOffline();
+      if (detailMatch && document.getElementById("tarea-panel")) {
+        // SW sirvió la lista como fallback en /tareas/:id
+        await restoreListIfOffline();
+        const id = detailMatch[1];
+        const article = document.querySelector('a[href="/tareas/' + id + '"]')?.closest("article");
+        await openTareaOffline(id, article || null);
+      } else if (document.getElementById("tarea-panel")) {
+        await restoreListIfOffline();
+      } else if (detailMatch) {
+        // Detalle cacheado por SW
+        setOfflineUi(true, await getListSnapshot());
+        await captureDetailPage();
+      }
     } else {
-      await captureListPanel();
+      if (document.getElementById("tarea-panel")) {
+        await captureListPanel();
+      }
+      await captureDetailPage();
       try {
         if ((await outboxCount()) > 0) {
           await flushOutbox();
-          window.location.reload();
+          window.location.href = "/";
           return;
         }
       } catch (_) {
@@ -466,6 +670,14 @@
   });
   window.addEventListener("offline", () => {
     restoreListIfOffline();
+  });
+
+  window.addEventListener("popstate", async () => {
+    if (!navigator.onLine && document.getElementById("tarea-panel")) {
+      if (location.pathname === "/" || location.pathname === "") {
+        await restoreListIfOffline();
+      }
+    }
   });
 
   document.body.addEventListener("htmx:afterSwap", (evt) => {
@@ -499,6 +711,46 @@
   });
 
   document.addEventListener(
+    "click",
+    (evt) => {
+      if (navigator.onLine) return;
+
+      const back = evt.target.closest("[data-offline-back]");
+      if (back) {
+        evt.preventDefault();
+        hideOfflineDetalle();
+        history.pushState({}, "", "/");
+        restoreListIfOffline();
+        return;
+      }
+
+      const doneBtn =
+        evt.target.closest("[data-offline-done-btn]") ||
+        evt.target.closest('button[hx-post*="/done"]');
+      if (doneBtn) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        const fromData = doneBtn.getAttribute("data-offline-done-btn");
+        const fromHx = (doneBtn.getAttribute("hx-post") || "").match(/\/tareas\/(\d+)\/done/);
+        const id = fromData || (fromHx ? fromHx[1] : null);
+        if (id) enqueueDone(id);
+        return;
+      }
+
+      const link = evt.target.closest('a[href^="/tareas/"]');
+      if (!link) return;
+      const href = (link.getAttribute("href") || "").split("?")[0];
+      const m = href.match(/^\/tareas\/(\d+)\/?$/);
+      if (!m) return;
+      if (link.closest("[data-local-draft]")) return;
+      evt.preventDefault();
+      evt.stopPropagation();
+      openTareaOffline(m[1], link.closest("article"));
+    },
+    true
+  );
+
+  document.addEventListener(
     "submit",
     (evt) => {
       if (navigator.onLine) return;
@@ -509,6 +761,17 @@
         evt.preventDefault();
         evt.stopPropagation();
         enqueueCreateFromForm(form);
+        return;
+      }
+
+      const offlineComment = form.getAttribute("data-offline-comment");
+      if (offlineComment) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        const body = new FormData(form).get("body");
+        enqueueComment(offlineComment, body).then((ok) => {
+          if (ok) form.reset();
+        });
         return;
       }
 
@@ -545,5 +808,6 @@
     outboxCount,
     enqueueOutbox,
     listOutbox,
+    openTareaOffline,
   };
 })();

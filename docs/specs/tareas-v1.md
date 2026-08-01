@@ -35,7 +35,7 @@ Etiquetas UI (valores internos en inglés):
 ## UI
 
 - Lista `/` — título (link al detalle) + último comentario; PaginationBar
-- **Editar nombre** en el detalle: botón “Editar nombre” habilita el formulario; `POST /tareas/{id}/titulo` / `PATCH /api/v1/tareas/{id}`
+- **Editar nombre** en el detalle: botón “Editar nombre” solo si status ≠ DONE; `POST /tareas/{id}/titulo` / `PATCH /api/v1/tareas/{id}` rechazan tareas hechas
 - Detalle `/tareas/{id}` — datos + hilo de comentarios + form agregar
 - Acción Hecho desde lista o detalle
 

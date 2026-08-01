@@ -16,11 +16,12 @@ App instalable en el celular, lectura de la **última lista de tareas** vista on
 
 ### Fase 3 (outbox)
 - Store `outbox` en IndexedDB (FIFO, auto-id)
-- Offline se puede: **crear tarea**, **marcar DONE**, **agregar comentario**
+- Offline se puede: **abrir detalle** (cache IndexedDB o resumen de lista), **crear**, **marcar DONE**, **comentar**
 - Contador de pendientes con **resumen desplegable** (nueva / hecha / comentario)
 - Al reconectar: `flushOutbox` → `POST/PATCH /api/v1/...` → reload lista
 - Borradores locales de create aparecen al inicio de la lista cacheada (badge “Pendiente de sync”)
 - DONE/comentario solo sobre tareas con **id de servidor** (no sobre borradores locales aún no sincronizados)
+- Tras restaurar lista offline se llama `htmx.process` y hay click-delegation para “Hecho”
 
 ## Fuera de alcance
 

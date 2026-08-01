@@ -1,5 +1,5 @@
 /* Service Worker — shell cache; APIs NetworkOnly (patrón Pescio/Serwist). */
-const CACHE = "asistente-shell-v3";
+const CACHE = "asistente-shell-v4";
 const PRECACHE = [
   "/",
   "/login",

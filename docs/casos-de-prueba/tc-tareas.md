@@ -26,3 +26,8 @@
 
 ## TC-T06 UI detalle
 - `tests/test_tareas_ui.py::test_detalle_con_comentarios`
+
+## TC-T09 DONE sin editar nombre
+- Tarea DONE · detalle sin “Editar nombre” · PATCH/POST título → 422
+- `tests/test_tareas_ui.py::test_done_hides_edit_title`
+- `tests/test_tareas_ui.py::test_cannot_rename_done_tarea`

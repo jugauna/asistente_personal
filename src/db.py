@@ -455,6 +455,11 @@ def update_tarea_title(
         raise ValueError("Título inválido")
     now = _utc_now()
     with get_connection(database_url) as conn:
+        current = conn.execute("SELECT status FROM tareas WHERE id = ?", (tarea_id,)).fetchone()
+        if current is None:
+            return None
+        if current["status"] == TareaStatus.DONE.value:
+            raise ValueError("No se puede editar el nombre de una tarea hecha")
         cur = conn.execute(
             "UPDATE tareas SET title = ?, updated_at = ? WHERE id = ?",
             (cleaned, now, tarea_id),
