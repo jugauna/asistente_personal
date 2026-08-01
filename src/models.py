@@ -20,7 +20,7 @@ STATUS_LABELS: dict[str, str] = {
     TareaStatus.PENDING: "Pendiente",
     TareaStatus.IN_PROGRESS: "En progreso",
     TareaStatus.BLOCKED: "Bloqueada",
-    TareaStatus.DONE: "Hecha",
+    TareaStatus.DONE: "Realizada",
 }
 
 PRIORITY_LABELS: dict[str, str] = {

@@ -74,8 +74,8 @@
 
     {% if tarea.status != 'DONE' %}
     <form method="post" action="/tareas/{{ tarea.id }}/done" class="mb-6">
-      <button type="submit" class="w-full rounded-full bg-brand py-3.5 text-sm font-bold text-white shadow-lg shadow-brand/25">
-        Marcar hecha
+      <button type="submit" class="w-full rounded-full bg-cta py-3.5 text-sm font-bold text-white shadow-lg shadow-cta/25">
+        Marcar realizada
       </button>
     </form>
     {% endif %}

@@ -171,7 +171,7 @@
           : tid
             ? "tarea #" + tid
             : "tarea";
-      return "Hecha · " + truncate(title, 60);
+      return "Realizada · " + truncate(title, 60);
     }
     if (kind === "comment") {
       const id = String(entry.url || "").match(/\/tareas\/(\d+)/);
@@ -304,7 +304,7 @@
       PENDING: "Pendiente",
       IN_PROGRESS: "En progreso",
       BLOCKED: "Bloqueada",
-      DONE: "Hecha",
+      DONE: "Realizada",
     };
     return map[s] || s;
   }
@@ -357,8 +357,8 @@
       h.classList.add("line-through", "opacity-60");
     });
     document.querySelectorAll('a[href="/tareas/' + id + '"]').forEach((a) => {
-      const article = a.closest("article");
-      article?.querySelector("button")?.remove();
+      const badge = a.querySelector("span.bg-chip, .bg-chip");
+      if (badge) badge.textContent = "Realizada";
     });
     const title = document.querySelector("h1.font-display");
     if (title && (location.pathname === "/tareas/" + id || document.getElementById("offline-detalle"))) {
@@ -418,7 +418,7 @@
       const badges = article.querySelectorAll(".uppercase span, p.uppercase span");
       // best-effort from list card text
       const cardText = article.textContent || "";
-      if (cardText.includes("Hecha") || article.querySelector("h3.line-through")) status = "DONE";
+      if (cardText.includes("Realizada") || cardText.includes("Hecha") || article.querySelector("h3.line-through")) status = "DONE";
     }
     title = title || "Tarea #" + id;
 
@@ -469,7 +469,7 @@
         : '<div class="mt-4" data-offline-done>' +
           '<button type="button" class="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white" data-offline-done-btn="' +
           id +
-          '">Marcar hecha</button></div>';
+          '">Marcar realizada</button></div>';
 
     view.innerHTML =
       '<div class="px-4 pt-4 pb-10 md:px-8 max-w-3xl mx-auto">' +
@@ -629,7 +629,8 @@
         // SW sirvió la lista como fallback en /tareas/:id
         await restoreListIfOffline();
         const id = detailMatch[1];
-        const article = document.querySelector('a[href="/tareas/' + id + '"]')?.closest("article");
+        const article = document.querySelector('a[href="/tareas/' + id + '"]')?.querySelector("article")
+          || document.querySelector('a[href="/tareas/' + id + '"]')?.closest("article");
         await openTareaOffline(id, article || null);
       } else if (document.getElementById("tarea-panel")) {
         await restoreListIfOffline();
@@ -737,7 +738,7 @@
       if (link.closest("[data-local-draft]")) return;
       evt.preventDefault();
       evt.stopPropagation();
-      openTareaOffline(m[1], link.closest("article"));
+      openTareaOffline(m[1], link.querySelector("article") || link.closest("article"));
     },
     true
   );

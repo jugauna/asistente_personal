@@ -21,7 +21,7 @@ App instalable en el celular, lectura de la **última lista de tareas** vista on
 - Al reconectar: `flushOutbox` → `POST/PATCH /api/v1/...` → reload lista
 - Borradores locales de create aparecen al inicio de la lista cacheada (badge “Pendiente de sync”)
 - DONE/comentario solo sobre tareas con **id de servidor** (no sobre borradores locales aún no sincronizados)
-- Tras restaurar lista offline se llama `htmx.process` y hay click-delegation para “Hecho”
+- Tras restaurar lista offline se llama `htmx.process` y hay click-delegation para “Marcar realizada”
 
 ## Fuera de alcance
 

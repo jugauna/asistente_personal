@@ -89,7 +89,7 @@
   type="button"
   id="btn-nueva"
   onclick="openDrawer()"
-  class="fixed bottom-[4.75rem] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-2xl font-bold text-white shadow-lg shadow-brand/35 active:scale-95 md:bottom-24 md:right-8"
+  class="fixed bottom-[4.75rem] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-cta text-2xl font-bold text-white shadow-lg shadow-cta/35 active:scale-95 md:bottom-24 md:right-8"
   aria-label="Nueva tarea"
 >
   +
@@ -146,7 +146,7 @@
       <span class="mb-1 block font-semibold">Tags (coma)</span>
       <input name="tags" placeholder="infra, remasa" class="w-full rounded-2xl border border-ink/10 bg-paper px-3 py-2.5" />
     </label>
-    <button type="submit" class="w-full rounded-full bg-brand py-3.5 text-sm font-bold text-white">Guardar</button>
+    <button type="submit" class="w-full rounded-full bg-cta py-3.5 text-sm font-bold text-white">Guardar</button>
   </form>
 </aside>
 
@@ -160,6 +160,6 @@
 </style>
 {% endblock %}
 {% block bottom_nav %}
-  {% set nav_active = 'hechas' if status == 'DONE' else ('pendientes' if status == 'PENDING' else 'inicio') %}
+  {% set nav_active = 'realizadas' if status == 'DONE' else ('pendientes' if status == 'PENDING' else 'inicio') %}
   {% include "partials/bottom_nav.html" %}
 {% endblock %}

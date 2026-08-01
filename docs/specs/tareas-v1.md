@@ -17,7 +17,7 @@ Etiquetas UI (valores internos en inglés):
 | PENDING | Pendiente |
 | IN_PROGRESS | En progreso |
 | BLOCKED | Bloqueada |
-| DONE | Hecha |
+| DONE | Realizada |
 | P1_HIGH | Alta |
 | P2_MEDIUM | Media |
 | P3_LOW | Baja |
@@ -37,7 +37,7 @@ Etiquetas UI (valores internos en inglés):
 - Lista `/` — título (link al detalle) + último comentario; PaginationBar
 - **Editar nombre** en el detalle: botón “Editar nombre” solo si status ≠ DONE; `POST /tareas/{id}/titulo` / `PATCH /api/v1/tareas/{id}` rechazan tareas hechas
 - Detalle `/tareas/{id}` — datos + hilo de comentarios + form agregar
-- Acción Hecho desde lista o detalle
+- Acción “Marcar realizada” en el detalle (lista: card clickeable)
 
 ## API
 

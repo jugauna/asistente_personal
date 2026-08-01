@@ -4,5 +4,5 @@
 |-------|--------|
 | **Nombre** | Finalizar tarea |
 | **Actor** | Usuario autenticado |
-| **Flujo** | Acción Hecho → status DONE → mail `tarea_finalizada`. |
+| **Flujo** | Acción Marcar realizada → status DONE → mail `tarea_finalizada`. |
 | **Excepciones** | id inexistente → 404. |

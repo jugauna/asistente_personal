@@ -16,7 +16,8 @@ def test_index_renders_tareas(auth_client: TestClient) -> None:
     assert response.status_code == 200
     assert "bottom-nav" in response.text
     assert "¿Qué estás buscando?" in response.text
-    assert "Abrir detalle" in response.text
+    assert "tarea-card" in response.text
+    assert "Abrir detalle" not in response.text
     assert "Visible en UI" in response.text
     assert "Comentario en lista" in response.text
     assert f'/tareas/{created["id"]}' in response.text
@@ -63,6 +64,7 @@ def test_done_hides_edit_title(auth_client: TestClient) -> None:
     detail = auth_client.get(f"/tareas/{tid}")
     assert detail.status_code == 200
     assert "Editar nombre" not in detail.text
+    assert "Marcar realizada" not in detail.text
     assert "Marcar hecha" not in detail.text
 
 

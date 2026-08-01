@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#5B2C8A" />
+  <meta name="theme-color" content="#321175" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Asistente" />
@@ -20,13 +20,15 @@
           colors: {
             ink: "#1c1c1e",
             muted: "#6b6b73",
-            paper: "#f4f4f6",
+            paper: "#f4f4f4",
             card: "#ffffff",
-            brand: "#5B2C8A",
-            branddark: "#3F1B63",
-            brandsoft: "#EFE6F7",
-            accent: "#5B2C8A",
-            accentsoft: "#7B4AA8",
+            brand: "#321175",
+            branddark: "#240B52",
+            brandsoft: "#EDE8F8",
+            accent: "#321175",
+            accentsoft: "#4A2A8A",
+            cta: "#E62B1E",
+            ctadark: "#C42118",
             warn: "#c45c26",
             chip: "#2c2c30",
           },
@@ -47,9 +49,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --brand: #5B2C8A;
-      --brand-dark: #3F1B63;
-      --paper: #f4f4f6;
+      --brand: #321175;
+      --brand-dark: #240B52;
+      --cta: #E62B1E;
+      --paper: #f4f4f4;
     }
     body {
       background: var(--paper);
@@ -57,7 +60,7 @@
       padding-bottom: env(safe-area-inset-bottom);
     }
     .brand-header {
-      background: linear-gradient(160deg, #6B3A9E 0%, #5B2C8A 45%, #3F1B63 100%);
+      background: linear-gradient(165deg, #3D1A8A 0%, #321175 42%, #240B52 100%);
     }
     #offline-banner {
       background: #fff4e8;
@@ -65,8 +68,8 @@
       color: #1c1c1e;
     }
     #outbox-panel {
-      background: #efe6f7;
-      border: 1px solid rgba(91, 44, 138, 0.35);
+      background: #ede8f8;
+      border: 1px solid rgba(50, 17, 117, 0.3);
       color: #1c1c1e;
     }
     #outbox-panel summary {
@@ -89,8 +92,8 @@
       padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
     }
     .nav-pill-active {
-      background: rgba(91, 44, 138, 0.12);
-      color: #5B2C8A;
+      background: rgba(50, 17, 117, 0.12);
+      color: #321175;
     }
   </style>
   {% block head_extra %}{% endblock %}
