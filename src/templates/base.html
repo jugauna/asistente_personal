@@ -48,17 +48,21 @@
       border: 1px solid rgba(196, 92, 38, 0.35);
       color: #1a2332;
     }
-    body.is-offline #btn-nueva { opacity: 0.45; pointer-events: none; }
+    #outbox-count {
+      background: rgba(13, 115, 119, 0.12);
+      border: 1px solid rgba(13, 115, 119, 0.35);
+      color: #1a2332;
+    }
   </style>
 </head>
 <body class="font-sans text-ink antialiased">
   <div id="offline-banner" class="mx-4 mt-3 rounded-xl px-3 py-2 text-xs md:mx-8 md:text-sm" role="status" hidden></div>
+  <div id="outbox-count" class="mx-4 mt-2 rounded-xl px-3 py-1.5 text-xs font-medium md:mx-8" role="status" hidden></div>
   {% block body %}{% endblock %}
   <script src="/static/js/offline.js" defer></script>
   <script>
     const PAGE_SIZE_KEY = "remasa.asistente-personal.pageSize";
     function openDrawer() {
-      if (document.body.classList.contains("is-offline")) return;
       document.getElementById("drawer")?.classList.add("open");
       document.getElementById("drawer-backdrop")?.classList.add("open");
     }

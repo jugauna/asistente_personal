@@ -11,3 +11,11 @@
 ## TC-O03 Index registra SW
 - GET `/` (auth) contiene `serviceWorker` / `offline.js`
 - `tests/test_offline_pwa.py::test_index_registers_sw`
+
+## TC-O04 Outbox en cliente
+- `offline.js` define `outbox`, `flushOutbox` / enqueue y rutas `/api/v1/tareas`
+- `tests/test_offline_pwa.py::test_offline_js_has_outbox`
+
+## TC-O05 API mutaciones (flush target)
+- POST `/api/v1/tareas` · PATCH status DONE · POST comentarios (auth)
+- `tests/test_offline_pwa.py::test_api_mutations_for_outbox`

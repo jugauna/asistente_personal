@@ -1,9 +1,9 @@
-# CU: Lista offline (última sincronizada)
+# CU: Lista offline + outbox
 
 | Campo | Valor |
 |-------|--------|
-| **Nombre** | Consultar lista de tareas sin conexión |
+| **Nombre** | Consultar lista y escribir diferido sin conexión |
 | **Actor** | Usuario personal |
 | **Precondiciones** | App abierta online al menos una vez; SW registrado; snapshot en IndexedDB |
-| **Flujo** | 1. Online: se cachea la lista actual. 2. Sin red: banner + lista desde IndexedDB. 3. Sin crear/paginar hasta reconectar. |
-| **Excepciones** | Sin snapshot previo → mensaje “Sin datos offline”. |
+| **Flujo** | 1. Online: se cachea la lista. 2. Sin red: banner + lista desde IndexedDB. 3. Crear / DONE / comentario → outbox + UI optimista. 4. Reconectar → flush FIFO `/api/v1` → reload. |
+| **Excepciones** | Sin snapshot → “Sin datos offline”. Flush fallido → entrada queda; contador > 0. Filtros/paginación bloqueados offline. DONE/comentario no aplica a borradores locales. |

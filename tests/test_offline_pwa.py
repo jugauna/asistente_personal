@@ -1,4 +1,4 @@
-"""PWA / offline assets — TC-O01…O03."""
+"""PWA / offline assets — TC-O01…O05."""
 
 from __future__ import annotations
 
@@ -41,3 +41,38 @@ def test_index_registers_sw(auth_client: TestClient) -> None:
     assert "/static/js/offline.js" in response.text
     assert "/static/js/htmx.min.js" in response.text
     assert "offline-banner" in response.text
+    assert "outbox-count" in response.text
+
+
+def test_offline_js_has_outbox(client: TestClient) -> None:
+    """TC-O04."""
+    offline = client.get("/static/js/offline.js")
+    assert offline.status_code == 200
+    text = offline.text
+    assert 'OUTBOX = "outbox"' in text or 'OUTBOX="outbox"' in text
+    assert "flushOutbox" in text
+    assert "enqueueOutbox" in text
+    assert "/api/v1/tareas" in text
+    assert '"DONE"' in text or "status: \"DONE\"" in text or 'status: "DONE"' in text
+
+
+def test_api_mutations_for_outbox(auth_client: TestClient) -> None:
+    """TC-O05 — endpoints que consume el flush del outbox."""
+    created = auth_client.post(
+        "/api/v1/tareas",
+        json={"title": "Outbox create target", "priority": "P2_MEDIUM"},
+    )
+    assert created.status_code == 201
+    tid = created.json()["id"]
+
+    done = auth_client.patch(f"/api/v1/tareas/{tid}/status", json={"status": "DONE"})
+    assert done.status_code == 200
+    assert done.json()["status"] == "DONE"
+
+    other = auth_client.post("/api/v1/tareas", json={"title": "Outbox comment target"}).json()
+    comment = auth_client.post(
+        f"/api/v1/tareas/{other['id']}/comentarios",
+        json={"body": "Desde outbox flush"},
+    )
+    assert comment.status_code == 201
+    assert comment.json()["body"] == "Desde outbox flush"
