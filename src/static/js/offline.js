@@ -111,17 +111,54 @@
   }
 
   async function updateOutboxUi() {
-    const n = await outboxCount();
-    const badge = document.getElementById("outbox-count");
-    if (badge) {
-      if (n > 0) {
-        badge.textContent = n + " pendiente" + (n === 1 ? "" : "s");
-        badge.hidden = false;
-      } else {
-        badge.hidden = true;
-      }
+    const entries = await listOutbox();
+    const n = entries.length;
+    const panel = document.getElementById("outbox-panel");
+    const summary = document.getElementById("outbox-count");
+    const list = document.getElementById("outbox-summary");
+    if (!panel || !summary || !list) return n;
+
+    if (n === 0) {
+      panel.hidden = true;
+      list.innerHTML = "";
+      return 0;
     }
+
+    summary.textContent =
+      n + " pendiente" + (n === 1 ? "" : "s") + " de sincronizar";
+    list.innerHTML = entries.map((e) => "<li>" + escapeHtml(summarizeOutboxEntry(e)) + "</li>").join("");
+    panel.hidden = false;
     return n;
+  }
+
+  function summarizeOutboxEntry(entry) {
+    const kind = entry.kind || "";
+    const body = entry.body || {};
+    if (kind === "create") {
+      const title = body.title || entry.label || "Sin título";
+      return "Nueva · " + truncate(title, 60);
+    }
+    if (kind === "done") {
+      const id = String(entry.url || "").match(/\/tareas\/(\d+)/)?.[1];
+      const title = entry.label && !String(entry.label).startsWith("DONE")
+        ? entry.label
+        : id
+          ? "tarea #" + id
+          : "tarea";
+      return "Hecha · " + truncate(title, 60);
+    }
+    if (kind === "comment") {
+      const id = String(entry.url || "").match(/\/tareas\/(\d+)/)?.[1];
+      const excerpt = truncate(body.body || entry.label || "", 50);
+      return "Comentario" + (id ? " en #" + id : "") + " · " + (excerpt || "(vacío)");
+    }
+    return truncate(entry.label || entry.url || "Acción pendiente", 70);
+  }
+
+  function truncate(text, max) {
+    const s = String(text || "").trim();
+    if (s.length <= max) return s;
+    return s.slice(0, max - 1) + "…";
   }
 
   function setOfflineUi(offline, meta) {
@@ -325,12 +362,17 @@
 
   async function enqueueDone(tareaId) {
     if (!tareaId || String(tareaId).startsWith("local")) return false;
+    const titleEl = document.querySelector('a[href="/tareas/' + tareaId + '"] h3');
+    const title =
+      titleEl?.textContent?.trim() ||
+      document.querySelector("h1.font-display")?.textContent?.trim() ||
+      "tarea #" + tareaId;
     await enqueueOutbox({
       kind: "done",
       method: "PATCH",
       url: "/api/v1/tareas/" + tareaId + "/status",
       body: { status: "DONE" },
-      label: "DONE #" + tareaId,
+      label: title,
     });
     markDoneOptimistic(tareaId);
     await captureListPanel();
@@ -346,7 +388,7 @@
       method: "POST",
       url: "/api/v1/tareas/" + tareaId + "/comentarios",
       body: { body: cleaned },
-      label: "comentario #" + tareaId,
+      label: cleaned,
     });
     appendCommentOptimistic(tareaId, cleaned);
     await updateOutboxUi();

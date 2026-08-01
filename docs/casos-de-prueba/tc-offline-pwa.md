@@ -13,7 +13,7 @@
 - `tests/test_offline_pwa.py::test_index_registers_sw`
 
 ## TC-O04 Outbox en cliente
-- `offline.js` define `outbox`, `flushOutbox` / enqueue y rutas `/api/v1/tareas`
+- `offline.js` define `outbox`, `flushOutbox` / enqueue, resumen desplegable y rutas `/api/v1/tareas`
 - `tests/test_offline_pwa.py::test_offline_js_has_outbox`
 
 ## TC-O05 API mutaciones (flush target)

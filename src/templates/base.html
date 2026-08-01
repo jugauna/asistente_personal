@@ -48,16 +48,35 @@
       border: 1px solid rgba(196, 92, 38, 0.35);
       color: #1a2332;
     }
-    #outbox-count {
+    #outbox-panel {
       background: rgba(13, 115, 119, 0.12);
       border: 1px solid rgba(13, 115, 119, 0.35);
       color: #1a2332;
     }
+    #outbox-panel summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-weight: 600;
+    }
+    #outbox-panel summary::-webkit-details-marker { display: none; }
+    #outbox-panel summary::after {
+      content: "▾";
+      font-weight: 400;
+      opacity: 0.7;
+    }
+    #outbox-panel[open] summary::after { content: "▴"; }
   </style>
 </head>
 <body class="font-sans text-ink antialiased">
   <div id="offline-banner" class="mx-4 mt-3 rounded-xl px-3 py-2 text-xs md:mx-8 md:text-sm" role="status" hidden></div>
-  <div id="outbox-count" class="mx-4 mt-2 rounded-xl px-3 py-1.5 text-xs font-medium md:mx-8" role="status" hidden></div>
+  <details id="outbox-panel" class="mx-4 mt-2 rounded-xl px-3 py-2 text-xs md:mx-8 md:text-sm" hidden>
+    <summary id="outbox-count"></summary>
+    <ul id="outbox-summary" class="mt-2 space-y-1.5 border-t border-accent/20 pt-2 font-normal" data-testid="outbox-summary"></ul>
+  </details>
   {% block body %}{% endblock %}
   <script src="/static/js/offline.js" defer></script>
   <script>

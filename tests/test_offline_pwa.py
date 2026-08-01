@@ -41,7 +41,8 @@ def test_index_registers_sw(auth_client: TestClient) -> None:
     assert "/static/js/offline.js" in response.text
     assert "/static/js/htmx.min.js" in response.text
     assert "offline-banner" in response.text
-    assert "outbox-count" in response.text
+    assert "outbox-panel" in response.text
+    assert "outbox-summary" in response.text
 
 
 def test_offline_js_has_outbox(client: TestClient) -> None:
@@ -52,6 +53,7 @@ def test_offline_js_has_outbox(client: TestClient) -> None:
     assert 'OUTBOX = "outbox"' in text or 'OUTBOX="outbox"' in text
     assert "flushOutbox" in text
     assert "enqueueOutbox" in text
+    assert "summarizeOutboxEntry" in text
     assert "/api/v1/tareas" in text
     assert '"DONE"' in text or "status: \"DONE\"" in text or 'status: "DONE"' in text
 
