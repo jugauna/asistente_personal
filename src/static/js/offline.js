@@ -323,30 +323,22 @@
     }
     const empty = list.querySelector('[data-testid="empty-tareas"]');
     if (empty) empty.remove();
-    const due =
-      body.due_date
-        ? '<span class="rounded bg-warn/10 px-1.5 py-0.5 text-warn">' +
-          String(body.due_date).slice(0, 16) +
-          "</span>"
-        : "";
+    const dueText = body.due_date ? " · " + String(body.due_date).slice(0, 16) : "";
     const article = document.createElement("article");
     article.className =
-      "rounded-xl border border-dashed border-accent/40 bg-accent/5 p-3 shadow-sm backdrop-blur-sm";
+      "rounded-2xl border border-dashed border-brand/40 bg-brandsoft p-4 shadow-card";
     article.dataset.localDraft = "1";
     article.innerHTML =
-      '<div class="flex items-start justify-between gap-3">' +
-      '<div class="min-w-0 flex-1">' +
-      '<h3 class="truncate font-semibold text-ink">' +
+      '<div class="mb-2 flex items-start justify-between gap-3">' +
+      '<h3 class="truncate text-sm font-bold text-ink">' +
       escapeHtml(body.title) +
       "</h3>" +
-      '<p class="mt-1.5 text-xs text-accent">Pendiente de sincronizar</p>' +
-      '<p class="mt-1.5 flex flex-wrap gap-1.5 text-[11px] uppercase tracking-wide text-ink/55">' +
-      '<span class="rounded bg-ink/5 px-1.5 py-0.5">Pendiente</span>' +
-      '<span class="rounded bg-accent/10 px-1.5 py-0.5 text-accent">' +
+      '<span class="shrink-0 rounded-full bg-chip px-2.5 py-1 text-[10px] font-bold uppercase text-white">Pendiente</span></div>' +
+      '<p class="mb-3 text-xs font-semibold text-brand">Pendiente de sincronizar</p>' +
+      '<p class="text-xs text-muted">Prioridad · ' +
       escapeHtml(priorityLabel(body.priority || "P2_MEDIUM")) +
-      "</span>" +
-      due +
-      "</p></div></div>";
+      dueText +
+      "</p>";
     list.insertBefore(article, list.firstChild);
     reprocessHtmx(panel);
   }

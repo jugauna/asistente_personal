@@ -55,4 +55,5 @@ Este archivo es la base corporativa. Cada repo puede extender `AGENTS.md` con re
 - Dominio: **tareas**/recordatorios + comentarios — `docs/specs/tareas-v1.md`
 - Auth: cookie de sesión + bcrypt — `docs/specs/auth-v1.md`
 - Mails Resend (HTTPS) / SMTP + digest — `docs/specs/notificaciones-v1.md`
+- UI móvil estilo Despegar (header violeta, cards, bottom nav) — templates Jinja + Tailwind
 - PWA offline (lista + outbox crear/DONE/comentario) — `docs/specs/offline-pwa-v1.md` (patrón Pescio)

@@ -14,7 +14,9 @@ def test_index_renders_tareas(auth_client: TestClient) -> None:
     )
     response = auth_client.get("/")
     assert response.status_code == 200
-    assert "Asistente" in response.text
+    assert "bottom-nav" in response.text
+    assert "¿Qué estás buscando?" in response.text
+    assert "Abrir detalle" in response.text
     assert "Visible en UI" in response.text
     assert "Comentario en lista" in response.text
     assert f'/tareas/{created["id"]}' in response.text

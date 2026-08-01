@@ -1,24 +1,24 @@
 <nav
-  class="mt-4 flex flex-col gap-3 rounded-xl border border-ink/10 bg-white/60 p-3 sm:flex-row sm:items-center sm:justify-between"
+  class="mt-4 flex flex-col gap-3 rounded-2xl bg-white p-3 shadow-card sm:flex-row sm:items-center sm:justify-between"
   aria-label="Paginación"
   data-testid="pagination-bar"
 >
-  <p class="text-xs text-ink/65" data-testid="pagination-meta">
+  <p class="text-xs font-medium text-muted" data-testid="pagination-meta">
     {% if meta.total == 0 %}
       Sin {{ meta.label }}
     {% else %}
       {{ meta.start }}–{{ meta.end }} de {{ meta.total }} · {{ meta.label }}
-      <span class="text-ink/40">· pág. {{ meta.page + 1 }} / {{ meta.total_pages }}</span>
+      <span class="text-ink/35">· pág. {{ meta.page + 1 }} / {{ meta.total_pages }}</span>
     {% endif %}
   </p>
 
   <div class="flex flex-wrap items-center gap-2">
-    <label class="flex items-center gap-1.5 text-xs text-ink/65">
+    <label class="flex items-center gap-1.5 text-xs font-medium text-muted">
       Por página
       <select
         id="page-size"
         name="limit"
-        class="rounded-md border border-ink/15 bg-white px-2 py-1.5 text-xs"
+        class="rounded-full border border-ink/10 bg-paper px-2.5 py-1.5 text-xs font-semibold text-ink"
         onchange="rememberPageSize(this); document.getElementById('filter-limit').value=this.value; htmx.ajax('GET', '/partials/tareas?' + new URLSearchParams({limit: this.value, offset: '0', status: '{{ status }}', priority: '{{ priority }}', q: '{{ q }}'}), {target:'#tarea-panel', swap:'innerHTML'})"
       >
         {% for size in page_sizes %}
@@ -34,7 +34,7 @@
     <div class="flex gap-1">
       <button
         type="button"
-        class="rounded-md border border-ink/15 bg-white px-2.5 py-1.5 text-xs disabled:opacity-35"
+        class="rounded-full border border-ink/10 bg-paper px-3 py-1.5 text-xs font-bold disabled:opacity-35"
         {% if offset <= 0 %}disabled{% endif %}
         hx-get="/partials/tareas?limit={{ limit }}&offset=0&status={{ status }}&priority={{ priority }}&q={{ q }}"
         hx-target="#tarea-panel"
@@ -42,7 +42,7 @@
       >«</button>
       <button
         type="button"
-        class="rounded-md border border-ink/15 bg-white px-2.5 py-1.5 text-xs disabled:opacity-35"
+        class="rounded-full border border-ink/10 bg-paper px-3 py-1.5 text-xs font-bold disabled:opacity-35"
         {% if offset <= 0 %}disabled{% endif %}
         hx-get="/partials/tareas?limit={{ limit }}&offset={{ prev_offset }}&status={{ status }}&priority={{ priority }}&q={{ q }}"
         hx-target="#tarea-panel"
@@ -50,7 +50,7 @@
       >‹</button>
       <button
         type="button"
-        class="rounded-md border border-ink/15 bg-white px-2.5 py-1.5 text-xs disabled:opacity-35"
+        class="rounded-full border border-ink/10 bg-paper px-3 py-1.5 text-xs font-bold disabled:opacity-35"
         {% if next_offset >= total %}disabled{% endif %}
         hx-get="/partials/tareas?limit={{ limit }}&offset={{ next_offset }}&status={{ status }}&priority={{ priority }}&q={{ q }}"
         hx-target="#tarea-panel"
@@ -58,7 +58,7 @@
       >›</button>
       <button
         type="button"
-        class="rounded-md border border-ink/15 bg-white px-2.5 py-1.5 text-xs disabled:opacity-35"
+        class="rounded-full border border-ink/10 bg-paper px-3 py-1.5 text-xs font-bold disabled:opacity-35"
         {% if next_offset >= total %}disabled{% endif %}
         hx-get="/partials/tareas?limit={{ limit }}&offset={{ last_offset }}&status={{ status }}&priority={{ priority }}&q={{ q }}"
         hx-target="#tarea-panel"

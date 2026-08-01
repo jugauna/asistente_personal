@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0d7377" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#5B2C8A" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Asistente" />
@@ -18,15 +18,25 @@
       theme: {
         extend: {
           colors: {
-            ink: "#1a2332",
-            paper: "#f3f0e8",
-            accent: "#0d7377",
-            accentsoft: "#14919b",
+            ink: "#1c1c1e",
+            muted: "#6b6b73",
+            paper: "#f4f4f6",
+            card: "#ffffff",
+            brand: "#5B2C8A",
+            branddark: "#3F1B63",
+            brandsoft: "#EFE6F7",
+            accent: "#5B2C8A",
+            accentsoft: "#7B4AA8",
             warn: "#c45c26",
+            chip: "#2c2c30",
           },
           fontFamily: {
-            display: ['"Source Serif 4"', "Georgia", "serif"],
-            sans: ['"DM Sans"', "system-ui", "sans-serif"],
+            display: ['"Plus Jakarta Sans"', "system-ui", "sans-serif"],
+            sans: ['"Plus Jakarta Sans"', "system-ui", "sans-serif"],
+          },
+          boxShadow: {
+            card: "0 2px 10px rgba(28, 28, 30, 0.06)",
+            nav: "0 -4px 24px rgba(28, 28, 30, 0.08)",
           },
         },
       },
@@ -34,24 +44,30 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
   <style>
+    :root {
+      --brand: #5B2C8A;
+      --brand-dark: #3F1B63;
+      --paper: #f4f4f6;
+    }
     body {
-      background:
-        radial-gradient(1200px 600px at 10% -10%, rgba(13, 115, 119, 0.18), transparent 55%),
-        radial-gradient(900px 500px at 100% 0%, rgba(196, 92, 38, 0.12), transparent 50%),
-        linear-gradient(180deg, #ebe6db 0%, #f3f0e8 40%, #e7efe8 100%);
+      background: var(--paper);
       min-height: 100dvh;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .brand-header {
+      background: linear-gradient(160deg, #6B3A9E 0%, #5B2C8A 45%, #3F1B63 100%);
     }
     #offline-banner {
-      background: rgba(196, 92, 38, 0.12);
+      background: #fff4e8;
       border: 1px solid rgba(196, 92, 38, 0.35);
-      color: #1a2332;
+      color: #1c1c1e;
     }
     #outbox-panel {
-      background: rgba(13, 115, 119, 0.12);
-      border: 1px solid rgba(13, 115, 119, 0.35);
-      color: #1a2332;
+      background: #efe6f7;
+      border: 1px solid rgba(91, 44, 138, 0.35);
+      color: #1c1c1e;
     }
     #outbox-panel summary {
       cursor: pointer;
@@ -69,15 +85,24 @@
       opacity: 0.7;
     }
     #outbox-panel[open] summary::after { content: "▴"; }
+    .bottom-nav {
+      padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+    }
+    .nav-pill-active {
+      background: rgba(91, 44, 138, 0.12);
+      color: #5B2C8A;
+    }
   </style>
+  {% block head_extra %}{% endblock %}
 </head>
-<body class="font-sans text-ink antialiased">
-  <div id="offline-banner" class="mx-4 mt-3 rounded-xl px-3 py-2 text-xs md:mx-8 md:text-sm" role="status" hidden></div>
-  <details id="outbox-panel" class="mx-4 mt-2 rounded-xl px-3 py-2 text-xs md:mx-8 md:text-sm" hidden>
+<body class="font-sans text-ink antialiased {% block body_class %}{% endblock %}">
+  <div id="offline-banner" class="mx-4 mt-3 rounded-2xl px-3 py-2 text-xs md:mx-8 md:text-sm" role="status" hidden></div>
+  <details id="outbox-panel" class="mx-4 mt-2 rounded-2xl px-3 py-2 text-xs md:mx-8 md:text-sm" hidden>
     <summary id="outbox-count"></summary>
-    <ul id="outbox-summary" class="mt-2 space-y-1.5 border-t border-accent/20 pt-2 font-normal" data-testid="outbox-summary"></ul>
+    <ul id="outbox-summary" class="mt-2 space-y-1.5 border-t border-brand/20 pt-2 font-normal" data-testid="outbox-summary"></ul>
   </details>
   {% block body %}{% endblock %}
+  {% block bottom_nav %}{% endblock %}
   <script src="/static/js/offline.js" defer></script>
   <script>
     const PAGE_SIZE_KEY = "remasa.asistente-personal.pageSize";
@@ -109,6 +134,20 @@
       const show = input.type === "password";
       input.type = show ? "text" : "password";
       btn.textContent = show ? "Ocultar" : "Ver";
+    }
+    function setQuickFilter(statusValue) {
+      const form = document.getElementById("filters");
+      const status = form?.querySelector('select[name="status"]');
+      if (!status) return;
+      status.value = statusValue;
+      document.querySelectorAll("[data-chip-status]").forEach((el) => {
+        const on = el.getAttribute("data-chip-status") === statusValue;
+        el.classList.toggle("ring-2", on);
+        el.classList.toggle("ring-white", on);
+        el.classList.toggle("bg-white/25", on);
+        el.classList.toggle("bg-white/10", !on);
+      });
+      status.dispatchEvent(new Event("change", { bubbles: true }));
     }
     document.addEventListener("DOMContentLoaded", applyStoredPageSize);
     document.body.addEventListener("htmx:afterRequest", (evt) => {

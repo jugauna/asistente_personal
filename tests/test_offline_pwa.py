@@ -39,10 +39,10 @@ def test_index_registers_sw(auth_client: TestClient) -> None:
     assert response.status_code == 200
     assert 'rel="manifest"' in response.text
     assert "/static/js/offline.js" in response.text
-    assert "/static/js/htmx.min.js" in response.text
     assert "offline-banner" in response.text
     assert "outbox-panel" in response.text
-    assert "outbox-summary" in response.text
+    assert "bottom-nav" in response.text
+    assert "Asistente" in response.text
 
 
 def test_offline_js_has_outbox(client: TestClient) -> None:

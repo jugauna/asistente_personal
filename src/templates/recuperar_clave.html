@@ -2,25 +2,27 @@
 {% block title %}Recuperar clave{% endblock %}
 {% block body %}
 <main class="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
-  <p class="font-display text-3xl">Recuperar clave</p>
-  <p class="mt-1 text-sm text-ink/65">Te enviamos un enlace si el email está registrado.</p>
+  <div class="brand-header mb-6 rounded-3xl px-5 py-7 text-white">
+    <p class="font-display text-2xl font-extrabold">Recuperar clave</p>
+    <p class="mt-1 text-sm text-white/80">Te enviamos un enlace si el email está registrado.</p>
+  </div>
 
-  <form method="post" action="/recuperar-clave" class="mt-8 space-y-3 rounded-2xl border border-ink/10 bg-white/70 p-5">
+  <form method="post" action="/recuperar-clave" class="space-y-3 rounded-3xl bg-card p-5 shadow-card">
     <input
       type="email"
       name="email"
       required
       placeholder="Email"
-      class="w-full rounded-lg border border-ink/15 bg-white px-3 py-2.5"
+      class="w-full rounded-2xl border border-ink/10 bg-paper px-3 py-3"
     />
     {% if message %}
-    <p class="text-sm text-accent">{{ message }}</p>
+    <p class="text-sm font-medium text-brand">{{ message }}</p>
     {% endif %}
     {% if error %}
-    <p class="text-sm text-warn">{{ error }}</p>
+    <p class="text-sm font-medium text-warn">{{ error }}</p>
     {% endif %}
-    <button type="submit" class="w-full rounded-xl bg-accent py-3 text-sm font-semibold text-white">Enviar enlace</button>
-    <p class="text-center text-xs"><a href="/login" class="text-accent">Volver al login</a></p>
+    <button type="submit" class="w-full rounded-full bg-brand py-3.5 text-sm font-bold text-white">Enviar enlace</button>
+    <p class="text-center text-xs"><a href="/login" class="font-semibold text-brand">Volver al login</a></p>
   </form>
 </main>
 {% endblock %}
