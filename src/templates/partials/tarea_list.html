@@ -13,6 +13,7 @@
       class="block rounded-2xl {{ card_bg }} p-4 shadow-card transition active:scale-[0.99] {% if t.status == 'DONE' %}opacity-90{% endif %}"
       data-testid="tarea-card"
       data-status="{{ t.status }}"
+      data-kind="{{ t.kind }}"
     >
       <article>
         <div class="mb-3 flex items-start justify-between gap-3">
@@ -20,13 +21,26 @@
             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/70 text-sm font-extrabold text-brand" aria-hidden="true">
               {{ t.title[:1]|upper }}
             </span>
-            <h3 class="truncate text-sm font-bold text-ink {% if t.status == 'DONE' %}line-through opacity-55{% endif %}">
-              {{ t.title }}
-            </h3>
+            <div class="min-w-0">
+              <h3 class="truncate text-sm font-bold text-ink {% if t.status == 'DONE' %}line-through opacity-55{% endif %}">
+                {{ t.title }}
+              </h3>
+              <p class="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted" data-testid="created-at">
+                Registro {{ t.created_at[:10] }}
+              </p>
+            </div>
           </div>
-          <span class="shrink-0 rounded-md bg-chip px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
-            {{ t.status|estado }}
-          </span>
+          <div class="flex shrink-0 flex-col items-end gap-1">
+            <span
+              class="rounded-md px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white {% if t.kind == 'REMINDER' %}bg-warn{% else %}bg-brand{% endif %}"
+              data-testid="kind-badge"
+            >{{ t.kind|tipo }}</span>
+            {% if t.kind == 'TASK' %}
+            <span class="rounded-md bg-chip px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
+              {{ t.status|estado }}
+            </span>
+            {% endif %}
+          </div>
         </div>
 
         {% if t.last_comment %}
@@ -39,7 +53,14 @@
           <p class="flex flex-wrap items-center gap-2">
             <span class="font-bold text-brand">Prioridad</span>
             <span>{{ t.priority|prioridad }}</span>
-            {% if t.due_date %}
+            {% if t.kind == 'REMINDER' and t.recurrence %}
+            <span class="text-muted">·</span>
+            <span class="font-semibold">{{ t.recurrence|recurrencia }}</span>
+            {% if t.next_due_at %}
+            <span class="text-muted">·</span>
+            <span class="font-semibold text-warn">Próx. {{ t.next_due_at[:16] }}</span>
+            {% endif %}
+            {% elif t.due_date %}
             <span class="text-muted">·</span>
             <span class="font-semibold text-warn">{{ t.due_date[:16] }}</span>
             {% endif %}

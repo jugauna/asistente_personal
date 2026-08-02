@@ -1,9 +1,9 @@
-# CU: Crear tarea
+# CU: Crear tarea o recordatorio
 
 | Campo | Valor |
 |-------|--------|
-| **Nombre** | Crear tarea / recordatorio |
+| **Nombre** | Alta de tarea o recordatorio |
 | **Actor** | Usuario autenticado |
 | **Precondiciones** | Sesión válida |
-| **Flujo** | 1. Abre drawer. 2. Completa título (+ opcionales, due_date = recordatorio). 3. Guarda. 4. Lista se actualiza y se envía mail `tarea_creada`. |
-| **Excepciones** | Título inválido → 422. |
+| **Flujo** | 1. Abre drawer Nueva. 2. Elige tipo Tarea o Recordatorio. 3. Completa título, prioridad y (si recordatorio) recurrencia. 4. Guarda → aparece en listado. |
+| **Excepciones** | Título vacío → 422. Recordatorio sin recurrencia → 422. |

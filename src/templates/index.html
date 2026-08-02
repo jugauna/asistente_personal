@@ -39,7 +39,7 @@
           type="button"
           data-chip-status=""
           onclick="setQuickFilter('')"
-          class="chip-filter shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold {% if not status %}chip-filter-on{% else %}chip-filter-off{% endif %}"
+          class="chip-filter shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold {% if status == '' %}chip-filter-on{% else %}chip-filter-off{% endif %}"
         >Todas</button>
         {% for s in statuses %}
         <button
@@ -55,7 +55,7 @@
         <label class="block">
           <span class="sr-only">Estado</span>
           <select name="status" class="w-full rounded-2xl border-0 bg-white/15 px-3 py-2.5 text-xs font-medium text-white outline-none">
-            <option value="" class="text-ink">Todos los estados</option>
+            <option value="" class="text-ink" {% if status == '' %}selected{% endif %}>Todos los estados</option>
             {% for s in statuses %}
             <option value="{{ s }}" class="text-ink" {% if status == s %}selected{% endif %}>{{ s|estado }}</option>
             {% endfor %}
@@ -107,7 +107,7 @@
   style="transform: translateY(100%);"
 >
   <div class="mb-4 flex items-center justify-between">
-    <h2 class="font-display text-xl font-extrabold text-brand">Nueva tarea</h2>
+    <h2 class="font-display text-xl font-extrabold text-brand">Nuevo ítem</h2>
     <button type="button" onclick="closeDrawer()" class="rounded-full px-3 py-1.5 text-sm font-semibold text-muted hover:bg-paper">Cerrar</button>
   </div>
   <form
@@ -122,6 +122,14 @@
     <input type="hidden" name="status_filter" value="{{ status }}" />
     <input type="hidden" name="priority_filter" value="{{ priority }}" />
     <input type="hidden" name="q" value="{{ q }}" />
+    <label class="block text-sm">
+      <span class="mb-1 block font-semibold">Tipo</span>
+      <select name="kind" id="create-kind" onchange="toggleKindFields()" class="w-full rounded-2xl border border-ink/10 bg-paper px-3 py-2.5">
+        {% for k in kinds %}
+        <option value="{{ k }}" {% if k == 'TASK' %}selected{% endif %}>{{ k|tipo }}</option>
+        {% endfor %}
+      </select>
+    </label>
     <label class="block text-sm">
       <span class="mb-1 block font-semibold">Título</span>
       <input name="title" required maxlength="150" class="w-full rounded-2xl border border-ink/10 bg-paper px-3 py-2.5" />
@@ -138,10 +146,30 @@
         {% endfor %}
       </select>
     </label>
-    <label class="block text-sm">
-      <span class="mb-1 block font-semibold">Vencimiento</span>
-      <input type="datetime-local" name="due_date" class="w-full rounded-2xl border border-ink/10 bg-paper px-3 py-2.5" />
-    </label>
+    <div id="fields-task" class="space-y-3">
+      <label class="block text-sm">
+        <span class="mb-1 block font-semibold">Vencimiento (opcional)</span>
+        <input type="datetime-local" name="due_date" class="w-full rounded-2xl border border-ink/10 bg-paper px-3 py-2.5" />
+      </label>
+    </div>
+    <div id="fields-reminder" class="hidden space-y-3">
+      <label class="block text-sm">
+        <span class="mb-1 block font-semibold">Recurrencia</span>
+        <select name="recurrence" id="create-recurrence" onchange="toggleRecurrenceDay()" class="w-full rounded-2xl border border-ink/10 bg-paper px-3 py-2.5">
+          {% for r in recurrences %}
+          <option value="{{ r }}">{{ r|recurrencia }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label id="field-recurrence-day" class="block text-sm hidden">
+        <span class="mb-1 block font-semibold" id="recurrence-day-label">Día</span>
+        <select name="recurrence_day" id="create-recurrence-day" class="w-full rounded-2xl border border-ink/10 bg-paper px-3 py-2.5"></select>
+      </label>
+      <label class="block text-sm">
+        <span class="mb-1 block font-semibold">Primera fecha (opcional)</span>
+        <input type="datetime-local" name="next_due_at" class="w-full rounded-2xl border border-ink/10 bg-paper px-3 py-2.5" />
+      </label>
+    </div>
     <label class="block text-sm">
       <span class="mb-1 block font-semibold">Tags (coma)</span>
       <input name="tags" placeholder="infra, remasa" class="w-full rounded-2xl border border-ink/10 bg-paper px-3 py-2.5" />
@@ -158,8 +186,53 @@
     #drawer.open { transform: translateX(0) !important; }
   }
 </style>
+<script>
+  function toggleKindFields() {
+    const kind = document.getElementById("create-kind")?.value;
+    const task = document.getElementById("fields-task");
+    const rem = document.getElementById("fields-reminder");
+    if (!task || !rem) return;
+    const isRem = kind === "REMINDER";
+    task.classList.toggle("hidden", isRem);
+    rem.classList.toggle("hidden", !isRem);
+    if (isRem) toggleRecurrenceDay();
+  }
+  function toggleRecurrenceDay() {
+    const rec = document.getElementById("create-recurrence")?.value;
+    const wrap = document.getElementById("field-recurrence-day");
+    const label = document.getElementById("recurrence-day-label");
+    const select = document.getElementById("create-recurrence-day");
+    if (!wrap || !select) return;
+    const weekdays = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+    select.innerHTML = "";
+    if (rec === "WEEKLY") {
+      wrap.classList.remove("hidden");
+      if (label) label.textContent = "Día de la semana";
+      weekdays.forEach((name, i) => {
+        const opt = document.createElement("option");
+        opt.value = String(i);
+        opt.textContent = name;
+        select.appendChild(opt);
+      });
+    } else if (rec === "MONTHLY") {
+      wrap.classList.remove("hidden");
+      if (label) label.textContent = "Día del mes";
+      for (let d = 1; d <= 31; d++) {
+        const opt = document.createElement("option");
+        opt.value = String(d);
+        opt.textContent = String(d);
+        select.appendChild(opt);
+      }
+    } else {
+      wrap.classList.add("hidden");
+    }
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    toggleKindFields();
+  });
+</script>
 {% endblock %}
 {% block bottom_nav %}
-  {% set nav_active = 'realizadas' if status == 'DONE' else ('pendientes' if status == 'PENDING' else 'inicio') %}
+  {% set nav_active = 'realizadas' if status == 'DONE' else 'inicio' %}
   {% include "partials/bottom_nav.html" %}
 {% endblock %}

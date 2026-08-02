@@ -11,8 +11,18 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from src.auth import generate_reset_token, hash_password, hash_token, normalize_email
-from src.models import TareaPriority, TareaStatus, coerce_priority, coerce_status
+from src.models import (
+    Recurrence,
+    TareaKind,
+    TareaPriority,
+    TareaStatus,
+    coerce_kind,
+    coerce_priority,
+    coerce_recurrence,
+    coerce_status,
+)
 from src.pagination import clamp_limit, clamp_offset
+from src.recurrence import compute_next_due, initial_next_due
 
 DEFAULT_DB_URL = "sqlite:///./data/app.db"
 
@@ -52,10 +62,15 @@ def init_db(database_url: str | None = None) -> Path:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 title TEXT NOT NULL,
                 description TEXT,
+                kind TEXT NOT NULL DEFAULT 'TASK',
                 status TEXT NOT NULL,
                 priority TEXT NOT NULL,
                 due_date TEXT,
                 tags TEXT NOT NULL DEFAULT '[]',
+                recurrence TEXT,
+                recurrence_day INTEGER,
+                next_due_at TEXT,
+                last_completed_at TEXT,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -99,9 +114,30 @@ def init_db(database_url: str | None = None) -> Path:
         # Normaliza estados/prioridades legacy al set actual
         conn.execute("UPDATE tareas SET status = 'PENDING' WHERE status = 'BLOCKED'")
         conn.execute("UPDATE tareas SET priority = 'P3_LOW' WHERE priority = 'P2_MEDIUM'")
+        _migrate_tareas_columns(conn)
         conn.commit()
     ensure_seed_user(database_url)
     return path
+
+
+def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
+    return {r[1] for r in rows}
+
+
+def _migrate_tareas_columns(conn: sqlite3.Connection) -> None:
+    cols = _table_columns(conn, "tareas")
+    alterations = [
+        ("kind", "TEXT NOT NULL DEFAULT 'TASK'"),
+        ("recurrence", "TEXT"),
+        ("recurrence_day", "INTEGER"),
+        ("next_due_at", "TEXT"),
+        ("last_completed_at", "TEXT"),
+    ]
+    for name, decl in alterations:
+        if name not in cols:
+            conn.execute(f"ALTER TABLE tareas ADD COLUMN {name} {decl}")
+    conn.execute("UPDATE tareas SET kind = 'TASK' WHERE kind IS NULL OR kind = ''")
 
 
 def ensure_seed_user(database_url: str | None = None) -> dict[str, Any] | None:
@@ -302,16 +338,31 @@ def consume_password_reset(raw_token: str, database_url: str | None = None) -> i
         return int(row["user_id"])
 
 
+def _iso(dt: datetime | None) -> str | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(microsecond=0).isoformat()
+    return dt.astimezone(timezone.utc).replace(microsecond=0).isoformat()
+
+
 def _row_tarea(row: sqlite3.Row) -> dict[str, Any]:
     keys = set(row.keys())
+    kind = coerce_kind(row["kind"] if "kind" in keys else TareaKind.TASK.value)
+    recurrence = coerce_recurrence(row["recurrence"] if "recurrence" in keys else None)
     data: dict[str, Any] = {
         "id": row["id"],
         "title": row["title"],
         "description": row["description"],
+        "kind": kind.value,
         "status": coerce_status(row["status"]).value,
         "priority": coerce_priority(row["priority"]).value,
         "due_date": row["due_date"],
         "tags": json.loads(row["tags"] or "[]"),
+        "recurrence": recurrence.value if recurrence else None,
+        "recurrence_day": row["recurrence_day"] if "recurrence_day" in keys else None,
+        "next_due_at": row["next_due_at"] if "next_due_at" in keys else None,
+        "last_completed_at": row["last_completed_at"] if "last_completed_at" in keys else None,
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
         "last_comment": None,
@@ -325,32 +376,64 @@ def create_tarea(
     *,
     title: str,
     description: str | None = None,
+    kind: TareaKind = TareaKind.TASK,
     status: TareaStatus = TareaStatus.PENDING,
     priority: TareaPriority = TareaPriority.P3_LOW,
     due_date: datetime | None = None,
     tags: list[str] | None = None,
+    recurrence: Recurrence | None = None,
+    recurrence_day: int | None = None,
+    next_due_at: datetime | None = None,
     database_url: str | None = None,
 ) -> dict[str, Any]:
     now = _utc_now()
-    due = None
-    if due_date is not None:
-        if due_date.tzinfo is None:
-            due = due_date.replace(microsecond=0).isoformat()
+    due = _iso(due_date) if kind == TareaKind.TASK else None
+    rec_val: str | None = None
+    rec_day: int | None = None
+    next_due: str | None = None
+    if kind == TareaKind.REMINDER:
+        if recurrence is None:
+            raise ValueError("recurrence es obligatorio para recordatorios")
+        rec_val = recurrence.value
+        if recurrence == Recurrence.WEEKLY:
+            if recurrence_day is None:
+                raise ValueError("recurrence_day es obligatorio para semanal")
+            rec_day = int(recurrence_day) % 7
+        elif recurrence == Recurrence.MONTHLY:
+            if recurrence_day is None:
+                rec_day = datetime.now(timezone.utc).day
+            else:
+                rec_day = max(1, min(int(recurrence_day), 31))
         else:
-            due = due_date.astimezone(timezone.utc).replace(microsecond=0).isoformat()
+            rec_day = None
+        computed = initial_next_due(
+            recurrence=recurrence,
+            recurrence_day=rec_day,
+            first_due=next_due_at or due_date,
+        )
+        next_due = _iso(computed)
+        status = TareaStatus.PENDING
     with get_connection(database_url) as conn:
         cur = conn.execute(
             """
-            INSERT INTO tareas (title, description, status, priority, due_date, tags, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO tareas (
+                title, description, kind, status, priority, due_date, tags,
+                recurrence, recurrence_day, next_due_at, last_completed_at,
+                created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
             """,
             (
                 title,
                 description,
+                kind.value,
                 status.value,
                 priority.value,
                 due,
                 json.dumps(tags or []),
+                rec_val,
+                rec_day,
+                next_due,
                 now,
                 now,
             ),
@@ -374,7 +457,17 @@ def list_tareas(
     offset = clamp_offset(offset)
     clauses: list[str] = []
     params: list[Any] = []
-    if status:
+    if status == TareaStatus.PENDING.value:
+        # Tareas pendientes + todos los recordatorios (siempre activos)
+        clauses.append("(t.kind = 'REMINDER' OR (t.kind = 'TASK' AND t.status = ?))")
+        params.append(TareaStatus.PENDING.value)
+    elif status == TareaStatus.IN_PROGRESS.value:
+        clauses.append("t.kind = 'TASK' AND t.status = ?")
+        params.append(TareaStatus.IN_PROGRESS.value)
+    elif status == TareaStatus.DONE.value:
+        clauses.append("t.kind = 'TASK' AND t.status = ?")
+        params.append(TareaStatus.DONE.value)
+    elif status:
         clauses.append("t.status = ?")
         params.append(status)
     if priority:
@@ -384,7 +477,7 @@ def list_tareas(
         clauses.append("t.title LIKE ?")
         params.append(f"%{q}%")
     if exclude_done:
-        clauses.append("t.status != ?")
+        clauses.append("(t.kind = 'REMINDER' OR t.status != ?)")
         params.append(TareaStatus.DONE.value)
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     with get_connection(database_url) as conn:
@@ -406,6 +499,11 @@ def list_tareas(
             FROM tareas t
             {where}
             ORDER BY
+              CASE
+                WHEN COALESCE(t.next_due_at, t.due_date) IS NULL THEN 1
+                ELSE 0
+              END,
+              COALESCE(t.next_due_at, t.due_date) ASC,
               CASE t.priority
                 WHEN 'P1_HIGH' THEN 1
                 WHEN 'P3_LOW' THEN 2
@@ -437,6 +535,11 @@ def update_tarea_status(
 ) -> dict[str, Any] | None:
     now = _utc_now()
     with get_connection(database_url) as conn:
+        current = conn.execute("SELECT kind FROM tareas WHERE id = ?", (tarea_id,)).fetchone()
+        if current is None:
+            return None
+        if coerce_kind(current["kind"]) == TareaKind.REMINDER:
+            raise ValueError("Los recordatorios no cambian de estado; usá cumplir ocurrencia")
         cur = conn.execute(
             "UPDATE tareas SET status = ?, updated_at = ? WHERE id = ?",
             (status.value, now, tarea_id),
@@ -445,6 +548,55 @@ def update_tarea_status(
             return None
         row = conn.execute("SELECT * FROM tareas WHERE id = ?", (tarea_id,)).fetchone()
     return _row_tarea(row)
+
+
+def completar_ocurrencia(
+    tarea_id: int,
+    *,
+    database_url: str | None = None,
+) -> dict[str, Any] | None:
+    """Marca cumplimiento de un recordatorio y regenera next_due_at."""
+    now_dt = datetime.now(timezone.utc).replace(microsecond=0)
+    now = now_dt.isoformat()
+    with get_connection(database_url) as conn:
+        row = conn.execute("SELECT * FROM tareas WHERE id = ?", (tarea_id,)).fetchone()
+        if row is None:
+            return None
+        if coerce_kind(row["kind"]) != TareaKind.REMINDER:
+            raise ValueError("Solo aplica a recordatorios")
+        recurrence = coerce_recurrence(row["recurrence"])
+        if recurrence is None:
+            raise ValueError("Recordatorio sin recurrencia")
+        rec_day = row["recurrence_day"]
+        ref = None
+        if row["next_due_at"]:
+            ref = datetime.fromisoformat(row["next_due_at"])
+        after = now_dt
+        if ref is not None and _ensure_aware(ref) > after:
+            # Si se cumple antes de la fecha, avanzar desde la programada
+            after = _ensure_aware(ref)
+        nxt = compute_next_due(
+            recurrence=recurrence,
+            recurrence_day=int(rec_day) if rec_day is not None else None,
+            after=after,
+            reference=ref or now_dt,
+        )
+        conn.execute(
+            """
+            UPDATE tareas
+            SET last_completed_at = ?, next_due_at = ?, updated_at = ?, status = ?
+            WHERE id = ?
+            """,
+            (now, _iso(nxt), now, TareaStatus.PENDING.value, tarea_id),
+        )
+        updated = conn.execute("SELECT * FROM tareas WHERE id = ?", (tarea_id,)).fetchone()
+    return _row_tarea(updated)
+
+
+def _ensure_aware(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def update_tarea_title(
@@ -495,6 +647,16 @@ def add_comentario(
 ) -> dict[str, Any]:
     now = _utc_now()
     with get_connection(database_url) as conn:
+        current = conn.execute(
+            "SELECT kind, status FROM tareas WHERE id = ?", (tarea_id,)
+        ).fetchone()
+        if current is None:
+            raise LookupError("Tarea no encontrada")
+        if (
+            coerce_kind(current["kind"]) == TareaKind.TASK
+            and current["status"] == TareaStatus.DONE.value
+        ):
+            raise ValueError("No se pueden agregar comentarios a una tarea realizada")
         cur = conn.execute(
             """
             INSERT INTO comentarios (tarea_id, user_id, body, created_at)

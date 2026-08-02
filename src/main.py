@@ -25,9 +25,13 @@ from src.auth import (
 )
 from src.digest import start_digest_scheduler, stop_digest_scheduler
 from src.models import (
+    Recurrence,
+    TareaKind,
     TareaPriority,
     TareaStatus,
+    kind_label,
     priority_label,
+    recurrence_label,
     status_label,
 )
 from src.pagination import PAGE_SIZES, page_meta
@@ -68,6 +72,8 @@ app = FastAPI(title="Asistente personal", version="0.2.0", lifespan=lifespan)
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.filters["estado"] = status_label
 templates.env.filters["prioridad"] = priority_label
+templates.env.filters["tipo"] = kind_label
+templates.env.filters["recurrencia"] = recurrence_label
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -164,6 +170,9 @@ def _list_context(
         "page_sizes": PAGE_SIZES,
         "statuses": list(TareaStatus),
         "priorities": list(TareaPriority),
+        "kinds": list(TareaKind),
+        "recurrences": list(Recurrence),
+        "weekdays": list(range(7)),
     }
 
 
@@ -318,14 +327,21 @@ def api_list_tareas(
 @app.post("/api/v1/tareas", response_model=TareaOut, status_code=201)
 def api_create_tarea(request: Request, payload: TareaCreate) -> TareaOut:
     user = require_user(request)
-    created = db.create_tarea(
-        title=payload.title,
-        description=payload.description,
-        status=payload.status,
-        priority=payload.priority,
-        due_date=payload.due_date,
-        tags=payload.tags,
-    )
+    try:
+        created = db.create_tarea(
+            title=payload.title,
+            description=payload.description,
+            kind=payload.kind,
+            status=payload.status,
+            priority=payload.priority,
+            due_date=payload.due_date,
+            tags=payload.tags,
+            recurrence=payload.recurrence,
+            recurrence_day=payload.recurrence_day,
+            next_due_at=payload.next_due_at,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     notifications.notify_tarea_creada(created, to=user["email"])
     return _tarea_out(created)
 
@@ -335,11 +351,26 @@ def api_update_status(
     request: Request, tarea_id: int, payload: TareaStatusUpdate
 ) -> TareaOut:
     user = require_user(request)
-    updated = db.update_tarea_status(tarea_id, payload.status)
+    try:
+        updated = db.update_tarea_status(tarea_id, payload.status)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if updated is None:
         raise HTTPException(status_code=404, detail="Tarea no encontrada")
     if payload.status == TareaStatus.DONE:
         notifications.notify_tarea_finalizada(updated, to=user["email"])
+    return _tarea_out(updated)
+
+
+@app.post("/api/v1/tareas/{tarea_id}/completar-ocurrencia", response_model=TareaOut)
+def api_completar_ocurrencia(request: Request, tarea_id: int) -> TareaOut:
+    require_user(request)
+    try:
+        updated = db.completar_ocurrencia(tarea_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Tarea no encontrada")
     return _tarea_out(updated)
 
 
@@ -377,7 +408,12 @@ def api_add_comentario(
     tarea = db.get_tarea(tarea_id)
     if tarea is None:
         raise HTTPException(status_code=404, detail="Tarea no encontrada")
-    created = db.add_comentario(tarea_id=tarea_id, user_id=user["id"], body=payload.body)
+    try:
+        created = db.add_comentario(tarea_id=tarea_id, user_id=user["id"], body=payload.body)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     notifications.notify_comentario_nuevo(tarea, created, to=user["email"])
     return ComentarioOut.model_validate(created)
 
@@ -390,10 +426,15 @@ def index(
     request: Request,
     limit: Annotated[int, Query(ge=1)] = 10,
     offset: Annotated[int, Query(ge=0)] = 0,
-    status: str = "",
+    status: Annotated[str | None, Query()] = None,
     priority: str = "",
     q: str = "",
 ) -> Response:
+    if status is None:
+        params = request.query_params.multi_items()
+        qs = "&".join(f"{k}={v}" for k, v in params if k != "status")
+        dest = "/?status=PENDING" + (f"&{qs}" if qs else "")
+        return RedirectResponse(url=dest, status_code=303)
     ctx = _list_context(
         limit=limit, offset=offset, status=status or None, priority=priority or None, q=q or None
     )
@@ -428,9 +469,13 @@ def ui_create_tarea(
     request: Request,
     title: Annotated[str, Form()],
     description: Annotated[str, Form()] = "",
+    kind: Annotated[str, Form()] = TareaKind.TASK.value,
     priority: Annotated[str, Form()] = TareaPriority.P3_LOW.value,
     due_date: Annotated[str, Form()] = "",
     tags: Annotated[str, Form()] = "",
+    recurrence: Annotated[str, Form()] = "",
+    recurrence_day: Annotated[str, Form()] = "",
+    next_due_at: Annotated[str, Form()] = "",
     limit: Annotated[int, Form()] = 10,
     offset: Annotated[int, Form()] = 0,
     status_filter: Annotated[str, Form()] = "",
@@ -444,17 +489,40 @@ def ui_create_tarea(
     due = None
     if due_date.strip():
         due = datetime.fromisoformat(due_date.strip())
+    first_due = None
+    if next_due_at.strip():
+        first_due = datetime.fromisoformat(next_due_at.strip())
     try:
         prio = TareaPriority(priority)
     except ValueError:
         prio = TareaPriority.P3_LOW
-    created = db.create_tarea(
-        title=cleaned,
-        description=description.strip() or None,
-        priority=prio,
-        due_date=due,
-        tags=_parse_tags(tags),
-    )
+    try:
+        item_kind = TareaKind(kind)
+    except ValueError:
+        item_kind = TareaKind.TASK
+    rec: Recurrence | None = None
+    rec_day: int | None = None
+    if item_kind == TareaKind.REMINDER:
+        try:
+            rec = Recurrence(recurrence)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Recurrencia inválida") from exc
+        if recurrence_day.strip():
+            rec_day = int(recurrence_day)
+    try:
+        created = db.create_tarea(
+            title=cleaned,
+            description=description.strip() or None,
+            kind=item_kind,
+            priority=prio,
+            due_date=due if item_kind == TareaKind.TASK else None,
+            tags=_parse_tags(tags),
+            recurrence=rec,
+            recurrence_day=rec_day,
+            next_due_at=first_due,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     notifications.notify_tarea_creada(created, to=user["email"])
     if request.headers.get("hx-request"):
         ctx = _list_context(
@@ -469,7 +537,7 @@ def ui_create_tarea(
             "partials/tarea_panel.html",
             {"request": request, **ctx},
         )
-    return RedirectResponse(url="/", status_code=303)
+    return RedirectResponse(url="/?status=PENDING", status_code=303)
 
 
 @app.post("/tareas/{tarea_id}/titulo", response_class=HTMLResponse)
@@ -499,12 +567,28 @@ def ui_update_status(
         new_status = TareaStatus(status)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Estado inválido") from exc
-    updated = db.update_tarea_status(tarea_id, new_status)
+    try:
+        updated = db.update_tarea_status(tarea_id, new_status)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if updated is None:
         raise HTTPException(status_code=404, detail="Tarea no encontrada")
     if new_status == TareaStatus.DONE:
         notifications.notify_tarea_finalizada(updated, to=user["email"])
+        return RedirectResponse(url="/?status=PENDING", status_code=303)
     return RedirectResponse(url=f"/tareas/{tarea_id}", status_code=303)
+
+
+@app.post("/tareas/{tarea_id}/completar", response_class=HTMLResponse)
+def ui_completar_ocurrencia(request: Request, tarea_id: int) -> Response:
+    require_user(request)
+    try:
+        updated = db.completar_ocurrencia(tarea_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Tarea no encontrada")
+    return RedirectResponse(url="/?status=PENDING", status_code=303)
 
 
 @app.post("/tareas/{tarea_id}/done", response_class=HTMLResponse)
@@ -519,14 +603,17 @@ def ui_mark_done(
 ) -> Response:
     """Compat: marca DONE (detalle usa /status)."""
     user = require_user(request)
-    updated = db.update_tarea_status(tarea_id, TareaStatus.DONE)
+    try:
+        updated = db.update_tarea_status(tarea_id, TareaStatus.DONE)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if updated is None:
         raise HTTPException(status_code=404, detail="Tarea no encontrada")
     notifications.notify_tarea_finalizada(updated, to=user["email"])
     if request.headers.get("hx-request"):
         referer = request.headers.get("referer", "")
         if f"/tareas/{tarea_id}" in referer:
-            return RedirectResponse(url=f"/tareas/{tarea_id}", status_code=303)
+            return RedirectResponse(url="/?status=PENDING", status_code=303)
         ctx = _list_context(
             limit=limit, offset=offset, status=status or None, priority=priority or None, q=q or None
         )
@@ -535,7 +622,7 @@ def ui_mark_done(
             "partials/tarea_panel.html",
             {"request": request, **ctx},
         )
-    return RedirectResponse(url=f"/tareas/{tarea_id}", status_code=303)
+    return RedirectResponse(url="/?status=PENDING", status_code=303)
 
 
 @app.get("/tareas/{tarea_id}", response_class=HTMLResponse)
@@ -586,7 +673,24 @@ def ui_add_comentario(
             },
             status_code=422,
         )
-    created = db.add_comentario(tarea_id=tarea_id, user_id=user["id"], body=cleaned)
+    try:
+        created = db.add_comentario(tarea_id=tarea_id, user_id=user["id"], body=cleaned)
+    except ValueError as exc:
+        comentarios = db.list_comentarios(tarea_id)
+        return templates.TemplateResponse(
+            request,
+            "tarea_detalle.html",
+            {
+                "request": request,
+                "user": user,
+                "tarea": tarea,
+                "comentarios": comentarios,
+                "error": str(exc),
+                "edit_title": False,
+                "statuses": list(TareaStatus),
+            },
+            status_code=422,
+        )
     notifications.notify_comentario_nuevo(tarea, created, to=user["email"])
     return RedirectResponse(url=f"/tareas/{tarea_id}", status_code=303)
 

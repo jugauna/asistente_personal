@@ -1,4 +1,4 @@
-"""API tareas/comentarios — TC-T01…T04."""
+"""API tareas/comentarios — TC-T01…T04, T12–T14."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ def test_create_tarea(auth_client: TestClient) -> None:
     body = response.json()
     assert body["title"] == "Revisar backups"
     assert body["status"] == "PENDING"
+    assert body["kind"] == "TASK"
 
 
 def test_list_tareas_paginated(auth_client: TestClient) -> None:
@@ -77,3 +78,51 @@ def test_list_includes_last_comment(auth_client: TestClient) -> None:
     listed = auth_client.get("/api/v1/tareas")
     item = next(i for i in listed.json()["items"] if i["id"] == tid)
     assert item["last_comment"] == "Ultimo comentario visible"
+
+
+def test_create_recordatorio(auth_client: TestClient) -> None:
+    """TC-T12."""
+    response = auth_client.post(
+        "/api/v1/tareas",
+        json={
+            "title": "Tomar vitaminas",
+            "kind": "REMINDER",
+            "recurrence": "DAILY",
+            "priority": "P3_LOW",
+        },
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["kind"] == "REMINDER"
+    assert body["recurrence"] == "DAILY"
+    assert body["status"] == "PENDING"
+    assert body["next_due_at"] is not None
+
+
+def test_completar_ocurrencia(auth_client: TestClient) -> None:
+    """TC-T13."""
+    created = auth_client.post(
+        "/api/v1/tareas",
+        json={"title": "Riego", "kind": "REMINDER", "recurrence": "DAILY"},
+    ).json()
+    before = created["next_due_at"]
+    response = auth_client.post(f"/api/v1/tareas/{created['id']}/completar-ocurrencia")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "PENDING"
+    assert body["kind"] == "REMINDER"
+    assert body["last_completed_at"] is not None
+    assert body["next_due_at"] != before
+    assert body["next_due_at"] > before
+
+
+def test_cannot_comment_done_tarea(auth_client: TestClient) -> None:
+    """TC-T14."""
+    created = auth_client.post("/api/v1/tareas", json={"title": "Sin más comentarios"}).json()
+    tid = created["id"]
+    auth_client.patch(f"/api/v1/tareas/{tid}/status", json={"status": "DONE"})
+    response = auth_client.post(
+        f"/api/v1/tareas/{tid}/comentarios",
+        json={"body": "No debería"},
+    )
+    assert response.status_code == 422

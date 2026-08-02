@@ -516,13 +516,16 @@
       '<section class="space-y-2 mb-6" data-testid="comentarios">' +
       comentariosHtml +
       "</section>" +
-      '<form class="space-y-3 rounded-xl border border-ink/10 bg-white/70 p-4" data-offline-comment="' +
-      id +
-      '">' +
-      '<label class="block text-sm"><span class="mb-1 block font-medium">Agregar comentario</span>' +
-      '<textarea name="body" rows="3" required maxlength="4000" class="w-full rounded-lg border border-ink/15 bg-white px-3 py-2.5"></textarea></label>' +
-      '<button type="submit" class="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white">Publicar</button>' +
-      "</form></div>";
+      (status === "DONE"
+        ? '<p class="rounded-xl bg-white px-4 py-4 text-center text-sm text-muted" data-testid="comentarios-cerrados">Tarea realizada: no se pueden agregar más comentarios.</p>'
+        : '<form class="space-y-3 rounded-xl border border-ink/10 bg-white/70 p-4" data-offline-comment="' +
+          id +
+          '">' +
+          '<label class="block text-sm"><span class="mb-1 block font-medium">Agregar comentario</span>' +
+          '<textarea name="body" rows="3" required maxlength="4000" class="w-full rounded-lg border border-ink/15 bg-white px-3 py-2.5"></textarea></label>' +
+          '<button type="submit" class="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white">Publicar</button>' +
+          "</form>") +
+      "</div>";
 
     history.pushState({ offlineDetalle: id }, "", "/tareas/" + id);
     await updateOutboxUi();
@@ -532,13 +535,22 @@
     const fd = new FormData(form);
     const title = String(fd.get("title") || "").trim();
     if (!title) return false;
+    const kind = String(fd.get("kind") || "TASK");
     const body = {
       title,
       description: String(fd.get("description") || "").trim() || null,
+      kind,
       priority: String(fd.get("priority") || "P3_LOW"),
-      due_date: dueToIso(fd.get("due_date")),
+      due_date: kind === "TASK" ? dueToIso(fd.get("due_date")) : null,
       tags: parseTags(fd.get("tags")),
     };
+    if (kind === "REMINDER") {
+      body.recurrence = String(fd.get("recurrence") || "DAILY");
+      const dayRaw = String(fd.get("recurrence_day") || "").trim();
+      if (dayRaw !== "") body.recurrence_day = Number(dayRaw);
+      const nextDue = dueToIso(fd.get("next_due_at"));
+      if (nextDue) body.next_due_at = nextDue;
+    }
     await enqueueOutbox({
       kind: "create",
       method: "POST",
@@ -572,6 +584,10 @@
     });
     if (status === "DONE") {
       markDoneOptimistic(tareaId);
+      if (document.getElementById("tarea-detalle") || document.getElementById("offline-detalle")) {
+        window.location.href = "/?status=PENDING";
+        return true;
+      }
     } else {
       const badge = document.querySelector('#offline-detalle [data-offline-status]');
       // refresh offline detail chips by reopening
